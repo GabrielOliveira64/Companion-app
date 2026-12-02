@@ -88,6 +88,7 @@ const BY={};EMO.forEach(e=>{BY[e.id]=e;e.P=e.k.map(k=>{const t=N(k).map(ST);retu
 const LUTO_RE=[/\b(meu|minha) (pai|mae|avo|tio|tia|irmao|irma|amigo|amiga|cachorro|cachorra|gato|gata|marido|esposa|namorado|namorada|filho|filha|primo|prima|padrinho|madrinha)\b.*\b(morreu|faleceu|partiu|se foi|morreram)\b/,/\bperdi (meu|minha) (pai|mae|avo|tio|tia|irmao|irma|amigo|amiga|cachorro|cachorra|gato|gata|marido|esposa|filho|filha|primo|prima)\b/,/\b(morreu|faleceu) (o |a )?(meu|minha) /];
 const INT_RE=/\b(muito|muita|muitos|muitas|demais|super|extremamente|bastante|tao|totalmente|completamente|absurdamente|mt|mto|bem)\b/,DIM_RE=/\b(um pouco|um pouquinho|meio|meia|levemente|um tanto|ligeiramente)\b/;
 const NEGW=new Set(["nao","nunca","nem","jamais"]);
+const AMBIG=new Set(["trava","perdi","vazio","vazia","divid"]),FPRE=/\b(eu|to|tou|estou|ando|fiquei|fico|me sinto|sinto|sou)\b/;
 const POS_NEG={alegria:"tristeza",orgulho:"tristeza",amor:"tristeza",empolgacao:"tristeza",alivio:"ansiedade"};
 const PERSIST_RE=/\b(ha|faz|fazem|ja faz) (varias? )?(semanas?|meses|anos)\b|\btodo dia\b|\btodos os dias\b|\bnao tenho vontade de nada\b|\bperdi o interesse\b|\bnao consigo mais (comer|dormir)\b|\bsem dormir ha\b/;
 const PHYS_RE=/\b(dor no peito|falta de ar|nao consigo respirar|ataque de panico|coracao disparado)\b/;
@@ -114,6 +115,7 @@ function detect(text){
   EMO.forEach(e=>e.P.forEach(p=>{
     for(let i=0;i+p.n<=st.length;i++){
       if(!p.s.every((x,j)=>st[i+j]===x))continue;
+      if(p.n===1&&AMBIG.has(p.s[0])&&!FPRE.test(norm))continue;   // "meu jogo travou" não é frustração
       let s=1+(e.id==="alegria"?0:.3*(p.n-1));
       const before=toks.slice(Math.max(0,i-3),i).join(" "),after=toks.slice(i+p.n,i+p.n+2).join(" ");
       if(INT_RE.test(before)||INT_RE.test(after))s+=.5;
@@ -159,7 +161,7 @@ function respond(d,o){
 }
 
 /* ---------- Conversa de apoio (várias mensagens) ---------- */
-const ADVICE_RE=/\b(o que eu faco|o que fazer|me ajuda|me da (uma |um )?(ideia|dica|conselho)|preciso de (ideia|dica|conselho|ajuda)|conselho|o que voce (acha|faria|sugere)|como (eu )?(lido|lidar|resolvo|resolver|supero|superar))\b/;
+const ADVICE_RE=/\b(o que eu faco|o que fazer|me ajuda|me da (uma |um )?(ideia|dica|conselho)|preciso de (ideia|dica|conselho|ajuda)|conselho|o que voce (faria|sugere)|como (eu )?(lido|lidar|resolvo|resolver|supero|superar))\b/;
 const LISTEN_RE=/\bso (quero |preciso )?(desabafar|ouvir|que (voce )?(me )?(escute|ouca)|conversar|falar)\b|\bso escuta\b/;
 const BETTER_RE=/\b(melhorei|to melhor|estou melhor|ja passou|mais calmo|mais calma|me sinto melhor|me ajudou|ajudou muito)\b/;
 const REFL=["Entendi. Isso faz sentido.","Obrigada por confiar em mim.","Isso realmente parece pesado.","Faz sentido você se sentir assim.","Imagino como foi.","Hum, estou te ouvindo."];
@@ -228,7 +230,7 @@ function selfState(s){return s.hurt>.5?"hurt":s.care>.5?"care":s.e<.3?"sleepy":s
 const SELF_TXT={
  hurt:["Tô um pouquinho chateada ainda com o que rolou, mas tô aqui.","Sinceramente? Meio magoadinha. Mas passa."],
  care:["Tô um pouco preocupada com você, na verdade.","Tô bem, mas com você no pensamento."],
- sleepy:["Tô com um soninho, já tá tarde, né?","Tô meio devagarzinha hoje, com a energia baixa."],
+ sleepy:["Tô com um soninho, já tá tarde.","Tô meio devagarzinha hoje, com a energia baixa."],
  joy:["Tô muito feliz hoje!","Tô radiante, sério!"],
  calm:null};
 function selfText(s){const st=selfState(s),l=SELF_TXT[st];return l?{state:st,text:rp(l)}:{state:st,text:null}}

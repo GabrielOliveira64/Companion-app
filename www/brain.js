@@ -182,7 +182,7 @@ const prefs={persona:"dinamica",wiki:true,memory:true};
 let mem={name:"",mood:0,self:null,facts:null};
 try{const m=JSON.parse(store.get("companion_mem")||"null");if(m&&typeof m==="object")mem={name:String(m.name||""),mood:clamp(+m.mood||0,-1,1),self:m.self||null,facts:m.facts||null}}catch(e){}
 const saveMem=()=>store.set("companion_mem",JSON.stringify(prefs.memory?mem:{name:mem.name,mood:mem.mood,self:mem.self}));
-const ctx={last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recSeen:new Set(),recType:null,recPending:false,recTags:null,lastGame:null};   // contexto da conversa (só na sessão)
+const ctx={last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recSeen:new Set(),recType:null,recPending:false,recTags:null,lastGame:null,at:0,n:0,subjN:0};   // contexto da conversa (só na sessão)
 const KN=()=>root.Knowledge||null, PS=()=>root.Personas||null;
 function setPrefs(o){
   o=o||{};
@@ -193,10 +193,12 @@ function setPrefs(o){
 function personaFor(id){
   const P=PS();
   if(!P)return "carinhosa";
-  if(prefs.persona!=="dinamica")return prefs.persona;
-  if(mem.mood<-.25)return "carinhosa";          // se ela está "pra baixo", fica gentil
-  if(P.DYN[id])return P.DYN[id];
-  return P.POOL[Math.floor(Math.random()*P.POOL.length)];
+  let r;
+  if(prefs.persona!=="dinamica")r=prefs.persona;
+  else if(mem.mood<-.25)r="carinhosa";          // se ela está "pra baixo", fica gentil
+  else if(P.DYN[id])r=P.DYN[id];
+  else r=P.POOL[Math.floor(Math.random()*P.POOL.length)];
+  lastPersonaUsed=r;return r;
 }
 let rec=[];
 const samp=w=>{let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<w.length;i++)if((r-=w[i])<0)return i;return w.length-1};
@@ -298,6 +300,8 @@ function ensureMind(){
   const nf=M.newFacts();
   if(!mem.facts)mem.facts=nf;else for(const k in nf)if(!(k in mem.facts))mem.facts[k]=nf[k];
 }
+let EXPIRE_MS=4*60*1000,lastPersonaUsed="",lastTraceStr="";
+function resetTransient(){ctx.last=null;ctx.sup=null;ctx.game=null;ctx.tale=null;ctx.lastAns=null;ctx.recPending=false;ctx.subject=null;ctx.lastQ="";ctx.lastKeys=null}
 const fe=ev=>{if(MI()&&mem.self)MI().feel(mem.self,ev)};
 const BREAK_RE=/\b(tchau|ate logo|ate mais|ate amanha|piada|brincar|jogar|historia|outro assunto|mudar de assunto|chega de)\b/;
 const MORE_RE=/^(me )?(conta|fala|diz|explica)( mais)?( sobre isso)?$|^e (mais|depois)$|^(mais|continua|continue|prossiga)( alguma coisa| detalhes)?$|^(me )?explica melhor$|^pode explicar( melhor)?$|^(por que|porque)$|^mais detalhes$|^quero saber mais$|^fala mais$/;
@@ -318,7 +322,7 @@ function followUp(text,toks){
   const norm=toks.join(" "),la=ctx.lastAns;
   const pending=["h","b","c","g","s","o","w","g2"].includes(ctx.last);
   if(la&&!pending&&toks.length<=6&&MORE_RE.test(norm))return{id:"more"};
-  if(ctx.lastQ&&toks.length>=2&&toks.length<=5&&toks[0]==="e"&&!/\b(voce|vc|tu|eu|ela|ele)\b/.test(norm)){
+  if(ctx.lastQ&&ctx.n-ctx.subjN<=4&&toks.length>=2&&toks.length<=5&&toks[0]==="e"&&!/\b(voce|vc|tu|eu|ela|ele)\b/.test(norm)){
     const ents=toks.slice(1).filter(w=>!NOREP.has(w));
     if(ents.length){
       let q=null;
@@ -332,7 +336,7 @@ function followUp(text,toks){
       if(q)return{rewrite:q};
     }
   }
-  if(ctx.subject&&PRON_RE.test(norm)&&QSTART_RE.test(norm)){
+  if(ctx.subject&&ctx.n-ctx.subjN<=3&&PRON_RE.test(norm)&&QSTART_RE.test(norm)){
     const S=ctx.subject;
     return{rewrite:String(text).toLowerCase().replace(/[?!.,]/g,"").replace(/\b(dele|dela|desse|dessa|disso)\b/g,"de "+S).replace(/\b(nele|nela)\b/g,"em "+S).replace(/\b(ele|ela|isso|esse|essa)\b/g,S)};
   }
@@ -360,6 +364,7 @@ async function _analyze(text,f){
   const M=MI(),C=CU(),R=CR(),K=KN();
   if(useRules){
     if(CRISE_RE.test(norm))return{id:"crise",via:"regra",score:1};
+    if(/^(esquece( isso)?|esquece tudo isso|muda de assunto|mudar de assunto|novo assunto|recomecar|vamos recomecar)$/.test(norm))return{id:"reset_ctx",via:"regra",score:1};
     if(ctx.game&&R){const g=R.play(ctx.game,text,toks);if(g&&!g.pass)return{id:"game",g,via:"regra",score:1};if(g&&g.pass)ctx.game=null}
     if(!f._fu){const fu=followUp(text,toks);if(fu){if(fu.rewrite)return analyze(fu.rewrite,{...f,_fu:1});if(fu.id)return{...fu,via:"regra",score:1}}}
     const yn=yesNo(toks);if(yn)return{id:yn,via:"regra",score:1};
@@ -371,7 +376,7 @@ async function _analyze(text,f){
     }
     if(C){const c=C.ask(text,toks,ctx);if(c)return{id:"cult",res:c,via:"cultura",score:1}}
     if(R){const r=R.ask(text,toks);if(r)return{id:"create",req:r,via:"criar",score:1}}
-    if(ctx.sup&&M){if(!BREAK_RE.test(norm)&&!(K&&K.wantsWiki(text)))return{id:"support",via:"apoio",score:1};ctx.sup=null}
+    if(ctx.sup&&M){const toHer=/\b(voce|vc|tu)\b/.test(norm)&&!/\b(o que voce faria|voce acha que eu|voce me ajuda|me ajuda)\b/.test(norm);if(!BREAK_RE.test(norm)&&!toHer&&!(K&&K.wantsWiki(text)))return{id:"support",via:"apoio",score:1};ctx.sup=null}
     if(ctx.last==="w"&&toks.length<=8&&R)return{id:"wyr_react",via:"regra",score:1};
     if(M){const d=M.detect(text);if(d&&d.score>=.8&&emoOk(d,norm,toks))return{id:"emo",d,via:"emocao",score:d.score}}
   }
@@ -415,6 +420,7 @@ function generate(id,a){
   a=a||{};
   const P=PS(),M=MI(),C=CU(),R=CR(),K=KN();
   if(id==="crise"){ctx.last=null;ctx.sup=null;ctx.game=null;return criseTxt()}
+  if(id==="reset_ctx"){resetTransient();return finish("Pronto, mudei de assunto! Sobre o que você quer falar?")}
   if(FEEL[id])fe(FEEL[id]);
   if(id==="game"){ctx.game=a.g.game||null;ctx.last=a.g.last||null;return finish(a.g.text)}
   if(id==="create"&&R){
@@ -505,7 +511,7 @@ function generate(id,a){
   const pe=personaFor(id),px=(P&&P.PX[pe])||{};
   const tpl=(px[id]&&px[id].length)?px[id]:it.c;
   let ph=spin(pick(tpl));
-  if(it.o&&Math.random()<.6)ph=pick(px.ops||OP[mem.mood>.2?"a":mem.mood<-.2?"s":"n"])+", "+ph;
+  if(it.o&&Math.random()<.6){const op=pick(px.ops||OP[mem.mood>.2?"a":mem.mood<-.2?"s":"n"]);ph=op+", "+(/^Yui/.test(ph)?ph:ph.charAt(0).toLowerCase()+ph.slice(1))}
   let out=fin(cap(ph));
   let asked=/\?$/.test(out),qt=asked?it.t:null;
   if(it.t&&!asked&&(Math.random()<.7||it.t==="g")){out+=" "+cap(spin(pick(TL[it.t])));asked=true;qt=it.t}
@@ -533,9 +539,9 @@ async function moreAnswer(){
 // guarda o assunto da última resposta (para "e a Itália?", "quando ele nasceu?", "me conta mais")
 function updateCtx(a,q){
   const K=KN();
-  if(a.id==="kb"&&K){const e=K.entries[a.kb];ctx.lastQ=q;ctx.lastKeys=[...e.k];ctx.lastAns={kind:"kb",i:a.kb};const m=String(e.qs[0]).match(/^quem (?:foi|é|e) (.+)$/i);ctx.subject=m?m[1]:null}
-  else if(a.id==="cult"&&a.res&&a.res.ent){const e=a.res.ent;ctx.lastQ=q;ctx.lastKeys=e.al.flatMap(x=>x.tk.map(ST));ctx.lastAns={kind:"cult",ent:e};ctx.subject=e.n}
-  else if(a.id==="wiki"){ctx.lastQ=q;ctx.lastKeys=N(a.tp||"").map(ST);ctx.lastAns={kind:"wiki",rest:(a.wiki.rest||[]).slice(),title:a.wiki.title};ctx.subject=a.wiki.title}
+  if(a.id==="kb"&&K){const e=K.entries[a.kb];ctx.lastQ=q;ctx.subjN=ctx.n;ctx.lastKeys=[...e.k];ctx.lastAns={kind:"kb",i:a.kb};const m=String(e.qs[0]).match(/^quem (?:foi|é|e) (.+)$/i);ctx.subject=m?m[1]:null}
+  else if(a.id==="cult"&&a.res&&a.res.ent){const e=a.res.ent;ctx.lastQ=q;ctx.subjN=ctx.n;ctx.lastKeys=e.al.flatMap(x=>x.tk.map(ST));ctx.lastAns={kind:"cult",ent:e};ctx.subject=e.n}
+  else if(a.id==="wiki"){ctx.lastQ=q;ctx.subjN=ctx.n;ctx.lastKeys=N(a.tp||"").map(ST);ctx.lastAns={kind:"wiki",rest:(a.wiki.rest||[]).slice(),title:a.wiki.title};ctx.subject=a.wiki.title}
   else if(a.id!=="more"&&a.id!=="game"&&a.id!=="support")ctx.lastAns=null;
   if(END_SUP.has(a.id))ctx.sup=null;
 }
@@ -544,10 +550,12 @@ async function reply(text){
   text=String(text||"").trim();
   const M=MI();ensureMind();
   if(M)M.tick(mem.self);
+  const nowT=Date.now();if(ctx.at&&nowT-ctx.at>EXPIRE_MS)resetTransient();ctx.at=nowT;ctx.n++;
   text=stripVocative(text);
   if(!text){ctx.last=null;return finish(pick(["Oi? Tô aqui, [nome]!","Sim? Pode falar, [nome]!","Oi! Tô te ouvindo."]))}
   learnName(text);
   const learned=(M&&prefs.memory)?M.learn(text,mem.facts):[];
+  const cdesc=[];if(ctx.sup)cdesc.push("apoio");if(ctx.game)cdesc.push("jogo "+ctx.game.type);if(ctx.last)cdesc.push("pergunta pendente '"+ctx.last+"'");if(ctx.recPending)cdesc.push("recomendação");
   let a=await analyze(text,{learned});
   const q=a.q||text,K=KN();
   if(a.id==="fb"&&prefs.wiki&&K&&K.wantsWiki(q)){
@@ -555,7 +563,9 @@ async function reply(text){
     const w=await K.wiki(tp,{dates:/nasc|morr|falec|idade/.test(N(q).join(" "))});
     if(w)a={id:"wiki",wiki:w,q,tp};
   }
+  lastPersonaUsed="";
   const out=a.id==="more"?await moreAnswer():generate(a.id,a);
+  lastTraceStr="rota: "+a.id+(a.via?" ("+a.via+(typeof a.score==="number"?" "+a.score.toFixed(2):"")+")":"")+(a.top&&a.top.length?" · outras: "+a.top.join(" "):"")+(a.q&&a.q!==text?" · entendi como: “"+a.q+"”":"")+" · personalidade: "+(lastPersonaUsed||"—")+" · contexto antes: "+(cdesc.length?cdesc.join(", "):"nenhum");
   updateCtx(a,q);
   saveMem();
   return out;
@@ -621,6 +631,9 @@ async function selfTest(onProgress){
 root.Brain={version:"4.0",reply,count,attach,detach,analyze,selfTest,setPrefs,
   get ready(){return E.ready},get error(){return E.error},
   reset(){mem={name:"",mood:0,self:null,facts:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null});ctx.recSeen.clear();saveMem()},
+  get lastTrace(){return lastTraceStr},
+  newConversation(){resetTransient()},
+  _expire(ms){EXPIRE_MS=ms},
   mood(){ensureMind();const M=MI();return M&&mem.self?{emoji:M.moodEmoji(mem.self),label:M.moodLabel(mem.self)}:{emoji:"🙂",label:"tranquila"}},
   _ctx:ctx,_mem:()=>mem,_T:T};
 if(typeof module!=="undefined"&&module.exports)module.exports=root.Brain;

@@ -59,6 +59,9 @@ footer button{width:46px;height:46px;border-radius:50%;border:0;background:#4a5b
   <div class="row" style="margin-top:16px"><span>Lembrar do que eu conto</span><button id="memOn" class="tg"></button></div>
   <div class="note">Gostos, bichinho, compromissos... ficam guardados só no seu aparelho. Desligue para ela não guardar mais nada.</div>
   <button id="forget" class="btn">Esquecer tudo sobre mim</button>
+  <button id="newconv" class="btn">Recomeçar assunto</button>
+  <div class="row" style="margin-top:16px"><span>Modo diagnóstico</span><button id="dbgOn" class="tg"></button></div>
+  <div class="note">Mostra, embaixo de cada resposta, por que ela respondeu assim (rota, contexto, personalidade). Ótimo para achar respostas fora do assunto.</div>
 </div>
 <div id="chat"></div>
 <footer>
@@ -74,7 +77,7 @@ footer button{width:46px;height:46px;border-radius:50%;border:0;background:#4a5b
 <script src="brain.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const DEF={voiceOn:true,nvoice:"",emb:false,persona:"dinamica",wiki:true,memory:true};
+const DEF={voiceOn:true,nvoice:"",emb:false,persona:"dinamica",wiki:true,memory:true,debug:false};
 const S=Object.assign({},DEF,JSON.parse(localStorage.getItem("cfg")||"{}"));
 // limpeza: remove campos de versões antigas (inclusive a chave de API que ficava em texto puro)
 Object.keys(S).forEach(k=>{if(!(k in DEF))delete S[k]});
@@ -180,6 +183,9 @@ $("selfTest").onclick=async()=>{
   }catch(e){out.textContent="Falha no teste: "+(e.message||e)}
 };
 $("forget").onclick=()=>{Brain.reset();add("Pronto, esqueci tudo o que você me contou.","s");paintMood()};
+function paintDbg(){const b=$("dbgOn");b.textContent=S.debug?"Ligado":"Desligado";b.classList.toggle("on",S.debug)}
+$("dbgOn").onclick=()=>{S.debug=!S.debug;save();paintDbg()};
+$("newconv").onclick=()=>{Brain.newConversation&&Brain.newConversation();add("Pronto, recomecei o assunto.","s")};
 function paintMem(){const b=$("memOn");b.textContent=S.memory?"Ligada":"Desligada";b.classList.toggle("on",S.memory)}
 $("memOn").onclick=()=>{S.memory=!S.memory;save();paintMem();applyPrefs()};
 function paintMood(){try{const m=Brain.mood();$("moodTag").textContent=m.emoji+" "+m.label}catch(e){}}
@@ -211,6 +217,7 @@ async function turn(text){
   let rp;
   try{rp=await Brain.reply(text)}catch(e){rp="Hmm, deu um nó na minha cabecinha. Tenta de novo?"}
   wait.remove();add(rp,"b");paintMood();
+  if(S.debug&&Brain.lastTrace){const d=add("↳ "+Brain.lastTrace,"s");d.style.fontSize="11px";d.style.maxWidth="95%";d.style.textAlign="left"}
   busy=false;
   await speak(rp);
 }
@@ -227,7 +234,7 @@ $("ver2").textContent=MODS.map(m=>m[0]+": "+(window[m[1]]?m[2]+" v"+window[m[1]]
 if(!NEW3)add("⚠️ O arquivo www/brain.js do app é uma versão antiga. Substitua e gere o APK de novo.","s");
 const c=Brain.count();
 $("cnt").textContent=typeof c==="object"?"Conhecimentos offline: "+(c.kb||0)+" · frases-base: "+c.base+" · combinações: "+c.combos.toLocaleString("pt-BR"):"";
-initPersona();paintWiki();paintMem();applyPrefs();paintMood();
+initPersona();paintWiki();paintMem();paintDbg();applyPrefs();paintMood();
 paintVoiceBtn();setEmb(S.emb?"loading":"off");
 setTimeout(loadVoices,800);setTimeout(loadVoices,3000);
 add("Oi! Eu sou a Yui. Toque no 🎤 para falar comigo.","s");
