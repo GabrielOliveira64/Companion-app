@@ -5,7 +5,7 @@
 (function(root){
 "use strict";
 const N=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/(.)\1{2,}/g,"$1").replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(Boolean);
-const ST=w=>w.length>5?w.slice(0,5):w;
+const ST=w=>w.length>6?w.slice(0,6):w;   // 6 letras: "sobre" (preposição) não pode casar com "sobrecarregado"
 const spin=s=>s.replace(/\{([^{}]+)\}/g,(_,g)=>{const o=g.split("|");return o[Math.floor(Math.random()*o.length)]});
 let rec=[];
 const rp=a=>{const c=a.filter(x=>!rec.includes(x)),p=c.length?c:a,x=p[Math.floor(Math.random()*p.length)];rec.push(x);if(rec.length>24)rec.shift();return spin(x)};
@@ -84,11 +84,11 @@ const EMO=[
 {id:"alivio",noun:"alívio",v:1,k:["aliviado","aliviada","que alivio","tirei um peso","enfim acabou"],
  cel:["Ufa, que bom! Dá até pra respirar melhor.","Que alívio! Você merece esse descanso."],q:["O que aconteceu?"]}
 ];
-const BY={};EMO.forEach(e=>{BY[e.id]=e;e.P=e.k.map(k=>{const t=N(k).map(ST);return{s:t,n:t.length}})});
+const BY={};EMO.forEach(e=>{BY[e.id]=e;e.P=e.k.map(k=>{const t=N(k);return{s:t,n:t.length}})});   // palavras exatas: nada de casar só o começo da palavra
 const LUTO_RE=[/\b(meu|minha) (pai|mae|avo|tio|tia|irmao|irma|amigo|amiga|cachorro|cachorra|gato|gata|marido|esposa|namorado|namorada|filho|filha|primo|prima|padrinho|madrinha)\b.*\b(morreu|faleceu|partiu|se foi|morreram)\b/,/\bperdi (meu|minha) (pai|mae|avo|tio|tia|irmao|irma|amigo|amiga|cachorro|cachorra|gato|gata|marido|esposa|filho|filha|primo|prima)\b/,/\b(morreu|faleceu) (o |a )?(meu|minha) /];
 const INT_RE=/\b(muito|muita|muitos|muitas|demais|super|extremamente|bastante|tao|totalmente|completamente|absurdamente|mt|mto|bem)\b/,DIM_RE=/\b(um pouco|um pouquinho|meio|meia|levemente|um tanto|ligeiramente)\b/;
 const NEGW=new Set(["nao","nunca","nem","jamais"]);
-const AMBIG=new Set(["trava","perdi","vazio","vazia","divid"]),FPRE=/\b(eu|to|tou|estou|ando|fiquei|fico|me sinto|sinto|sou)\b/;
+const AMBIG=new Set(["travado","travada","perdido","perdida","vazio","vazia","dividido","dividida"]),FPRE=/\b(eu|to|tou|estou|ando|fiquei|fico|me sinto|sinto|sou)\b/;
 const POS_NEG={alegria:"tristeza",orgulho:"tristeza",amor:"tristeza",empolgacao:"tristeza",alivio:"ansiedade"};
 const PERSIST_RE=/\b(ha|faz|fazem|ja faz) (varias? )?(semanas?|meses|anos)\b|\btodo dia\b|\btodos os dias\b|\bnao tenho vontade de nada\b|\bperdi o interesse\b|\bnao consigo mais (comer|dormir)\b|\bsem dormir ha\b/;
 const PHYS_RE=/\b(dor no peito|falta de ar|nao consigo respirar|ataque de panico|coracao disparado)\b/;
@@ -104,17 +104,17 @@ const THEMES=[
 {id:"aparencia",k:["feio","feia","gordo","gorda","aparencia","corpo","espelho"],ref:["A forma como a gente se vê costuma ser bem mais dura do que como os outros nos veem."]},
 {id:"pet",k:["cachorro","gato","cachorra","gata","pet","bichinho"],ref:["Bichinhos são família. Dói muito quando algo acontece com eles."]}
 ];
-THEMES.forEach(t=>t.S=new Set(t.k.map(k=>ST(N(k)[0]))));
-const theme=toks=>{const st=toks.map(ST);let best=null;THEMES.forEach(t=>{const n=st.filter(x=>t.S.has(x)).length;if(n&&(!best||n>best.n))best={id:t.id,n}});return best&&best.id};
+THEMES.forEach(t=>t.S=new Set(t.k.map(k=>N(k)[0])));
+const theme=toks=>{let best=null;THEMES.forEach(t=>{const n=toks.filter(x=>t.S.has(x)||t.S.has(x.replace(/s$/,""))).length;if(n&&(!best||n>best.n))best={id:t.id,n}});return best&&best.id};
 
 // Detecta a emoção dominante. Considera intensidade, negação, gírias e emoções misturadas.
 function detect(text){
-  const raw=String(text),toks=N(raw),st=toks.map(ST),norm=toks.join(" ");
+  const raw=String(text),toks=N(raw),norm=toks.join(" ");
   const sc={};
   const add=(id,s)=>{sc[id]=sc[id]?Math.max(sc[id],s)+.2:s};
   EMO.forEach(e=>e.P.forEach(p=>{
-    for(let i=0;i+p.n<=st.length;i++){
-      if(!p.s.every((x,j)=>st[i+j]===x))continue;
+    for(let i=0;i+p.n<=toks.length;i++){
+      if(!p.s.every((x,j)=>toks[i+j]===x||(j===p.n-1&&toks[i+j]===x+"s")))continue;
       if(p.n===1&&AMBIG.has(p.s[0])&&!FPRE.test(norm))continue;   // "meu jogo travou" não é frustração
       let s=1+(e.id==="alegria"?0:.3*(p.n-1));
       const before=toks.slice(Math.max(0,i-3),i).join(" "),after=toks.slice(i+p.n,i+p.n+2).join(" ");
@@ -245,7 +245,7 @@ function greet(s,mem){
 }
 
 /* ================= MEMÓRIA SOBRE O USUÁRIO ================= */
-const newFacts=()=>({likes:[],dislikes:[],pet:null,birthday:null,work:null,study:null,people:{},events:[]});
+const newFacts=()=>({likes:[],dislikes:[],pet:null,birthday:null,work:null,study:null,people:{},events:[],taught:[]});
 const cleanV=v=>String(v||"").toLowerCase().replace(/\s+(porque|pois|mas|quando|que|e eu|desde|hoje|demais)\b.*$/,"").replace(/[^\wÀ-ú ]/g," ").replace(/\s+/g," ").trim();
 const addU=(a,v,max)=>{if(v&&!a.includes(v)){a.push(v);if(a.length>max)a.shift();return true}return false};
 const EVT_RE=/\b(?:tenho|vou ter|vou fazer|tem)\s+(?:uma?\s+)?(prova|entrevista|apresenta[cç][aã]o|consulta|reuni[aã]o|viagem|show|jogo|exame|teste|dentista|m[eé]dico|festa|encontro|formatura|casamento)\s*(hoje|amanh[aã]|mais tarde|na segunda|na ter[cç]a|na quarta|na quinta|na sexta|no s[aá]bado|no domingo|semana que vem|essa semana)?/i;

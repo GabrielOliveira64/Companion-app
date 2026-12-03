@@ -113,7 +113,7 @@ function ask(text,toks){
   if(/\b(quiz|perguntas e respostas)\b|\bme (testa|desafia)\b|\bme faz (uma )?pergunta\b|\bvamos (jogar|brincar) de (perguntas|quiz)\b/.test(norm))return{kind:"quiz"};
   if(/\b(voce prefere|jogo do prefere|prefere o que|dilema)\b/.test(norm))return{kind:"wyr"};
   if(/\b(poema|poesia|versos?|rimas?|trova|trovinha)\b/.test(norm)&&VERB.test(norm))return{kind:"poem",norm};
-  if(/\b(historia|conto)\b/.test(norm)&&VERB.test(norm)){
+  if(/\b(historia|conto)\b/.test(norm)&&VERB.test(norm)&&!(/\bhistoria (do|da|de|dos|das|sobre)\b/.test(norm)&&!/\b(uma|um|outra|outro)\b/.test(norm))){
     const m=String(text).toLowerCase().match(/\b(?:sobre|de|com|do|da|dos|das)\s+(?:o |a |os |as |um |uma )?([a-zà-ú0-9 ]{3,30})[?!. ]*$/);
     let th=m?m[1].trim():"";
     if(/^(dormir|ninar|criancas?|crianças?|adormecer|voce|você|vc)$/.test(th)||th.split(" ").length>4)th="";

@@ -5,16 +5,17 @@
 (function(root){
 "use strict";
 const N=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(Boolean);
-const ST=w=>w.length>5?w.slice(0,5):w;
+const ST=w=>w.length>6?w.slice(0,6):w;   // 6 letras: "austra(lia)" x "austri(a)" não podem virar a mesma palavra
 const STOP=new Set("qual quais que e eh o a os as um uma uns umas de do da dos das em no na nos nas por para pra com se sao ser foi era voce vc me mim meu minha sobre tem ter como quando onde quem quanto quantos quantas fica ficam fala diz sabe eu seu sua pode favor ai entao ao aos isso esse essa mais muito la dizer falar explicar contar saber pesquisar procurar".split(" "));
 const GENERIC=new Set(["capit","maior","menor","quant","funci","exist","fazer","vive","mundo","grand","pequen","primei","ultim","anima"]);
-const cont=toks=>toks.filter(w=>!STOP.has(w)).map(ST);
+// "para" costuma ser só preposição, mas em "do Pará" é o nome do estado
+const cont=toks=>toks.filter((w,i)=>!STOP.has(w)||(w==="para"&&i>0&&["do","no","o","pelo","ao","estado","de"].includes(toks[i-1]))).map(ST);
 
 /* ---------------- BASE DE CONHECIMENTO ---------------- */
 // [ [perguntas...], resposta, (opcional) [palavras-chave obrigatórias] ]
 const RAW=[
 // Sobre a Yui
-[["qual é o significado do seu nome","o que significa yui","por que você se chama yui","o que quer dizer yui"],"Yui é um nome japonês. Dependendo de como se escreve, pode significar coisas como laço ou união, e eu gosto dessa ideia de ligar pessoas e histórias.",["yui"]],
+[["qual é o significado do seu nome","o que significa yui","por que você se chama yui","o que quer dizer yui"],"Yui é um nome japonês. Dependendo de como se escreve, pode significar coisas como laço ou união, e eu gosto dessa ideia de ligar pessoas e histórias.",["yui","nome"]],
 // Geografia
 [["qual é o maior país do mundo","maior país do mundo"],"O maior país do mundo em área é a Rússia. O Brasil é o quinto.",["pais"]],
 [["qual é o maior oceano","maior oceano do mundo"],"O maior oceano é o Pacífico.",["oceano"]],
@@ -26,7 +27,6 @@ const RAW=[
 [["quantas regiões tem o brasil","quais são as regiões do brasil"],"O Brasil tem cinco regiões: Norte, Nordeste, Centro-Oeste, Sudeste e Sul.",["regio"]],
 [["qual é a maior cidade do brasil","maior cidade do brasil"],"A maior cidade do Brasil em população é São Paulo.",["cidade"]],
 [["qual é o ponto mais alto do brasil","qual a montanha mais alta do brasil"],"O Pico da Neblina, no Amazonas, com cerca de 2.995 metros.",["pico","montanha","alto"]],
-[["qual língua se fala no brasil","qual é o idioma do brasil"],"No Brasil se fala português.",["lingua","idioma"]],
 [["qual é o maior deserto do mundo","maior deserto do mundo"],"O maior deserto do mundo é a Antártida, que é um deserto de gelo. O maior deserto quente é o Saara.",["deserto"]],
 [["quantos países existem no mundo","quantos países tem no mundo"],"A ONU tem 193 países-membros.",["paises"]],
 [["qual é o país mais populoso do mundo","país mais populoso"],"A Índia e a China são os países mais populosos do mundo, e a Índia passou a China recentemente.",["populo"]],
@@ -114,13 +114,56 @@ const RAW=[
 [["por que bocejamos","por que a gente boceja"],"Ninguém sabe ao certo. Uma ideia é que ajuda a regular a temperatura do cérebro.",["bocej","boceja"]]
 ];
 
-// Capitais: [artigo, país, capital, apelidos]
-const CAP=[["o","Brasil","Brasília"],["a","França","Paris"],["a","Itália","Roma"],["a","Alemanha","Berlim"],["a","Espanha","Madri"],["","Portugal","Lisboa"],["o","Japão","Tóquio"],["a","Argentina","Buenos Aires"],["os","Estados Unidos","Washington, D.C.",["eua"]],["o","Reino Unido","Londres"],["a","Inglaterra","Londres"],["a","China","Pequim"],["a","Rússia","Moscou"],["o","Canadá","Ottawa"],["a","Austrália","Camberra"],["o","Egito","o Cairo"],["o","México","Cidade do México"],["o","Chile","Santiago"],["o","Uruguai","Montevidéu"],["o","Paraguai","Assunção"],["a","Colômbia","Bogotá"],["o","Peru","Lima"],["a","Índia","Nova Délhi"]];
-const DE={o:"do",a:"da",os:"dos","":"de"};
-CAP.forEach(([art,p,c,al])=>{
-  const de=DE[art]+" "+p, v=[`qual é a capital ${de}`,`capital ${de}`,`qual a capital ${de}`,`qual é a capital de ${p}`];
-  (al||[]).forEach(a=>v.push(`capital dos ${a}`));
-  RAW.push([v,`A capital ${de} é ${c}.`,N(p).map(ST).concat(al||[])]);
+// ---- Tabelas que geram várias perguntas de uma vez ----
+const DE={o:"do",a:"da",os:"dos",as:"das","":"de"},EM={o:"no",a:"na",os:"nos",as:"nas","":"em"};
+const NA={am_sul:"na América do Sul",am_norte:"na América do Norte",am_cent:"na América Central",eu:"na Europa",as:"na Ásia",af:"na África",oc:"na Oceania"};
+const capF=t=>t.charAt(0).toUpperCase()+t.slice(1);
+// [artigo, país, capital, moeda, idioma, continente, apelidos, frase-da-capital (opcional)]
+const PAIS=[
+["o","Brasil","Brasília","o real","português","am_sul"],["a","Argentina","Buenos Aires","o peso argentino","espanhol","am_sul"],["o","Chile","Santiago","o peso chileno","espanhol","am_sul"],
+["o","Uruguai","Montevidéu","o peso uruguaio","espanhol","am_sul"],["o","Paraguai","Assunção","o guarani","espanhol e guarani","am_sul"],
+["a","Bolívia","","o boliviano","espanhol e línguas indígenas","am_sul",[],"Sucre é a capital constitucional da Bolívia, e La Paz é a sede do governo."],
+["o","Peru","Lima","o sol","espanhol, quéchua e aimará","am_sul"],["a","Colômbia","Bogotá","o peso colombiano","espanhol","am_sul"],["a","Venezuela","Caracas","o bolívar","espanhol","am_sul"],
+["o","Equador","Quito","o dólar americano","espanhol","am_sul"],["o","México","Cidade do México","o peso mexicano","espanhol","am_norte"],
+["os","Estados Unidos","Washington, D.C.","o dólar americano","inglês","am_norte",["eua"]],["o","Canadá","Ottawa","o dólar canadense","inglês e francês","am_norte"],["a","Cuba","Havana","o peso cubano","espanhol","am_cent"],
+["","Portugal","Lisboa","o euro","português","eu"],["a","Espanha","Madri","o euro","espanhol","eu"],["a","França","Paris","o euro","francês","eu"],["a","Itália","Roma","o euro","italiano","eu"],["a","Alemanha","Berlim","o euro","alemão","eu"],
+["o","Reino Unido","Londres","a libra esterlina","inglês","eu"],["a","Inglaterra","Londres","a libra esterlina","inglês","eu"],["a","Irlanda","Dublin","o euro","inglês e irlandês","eu"],
+["a","Holanda","Amsterdã","o euro","holandês","eu",["paises baixos"],"A capital da Holanda é Amsterdã, mas o governo fica em Haia."],
+["a","Bélgica","Bruxelas","o euro","holandês, francês e alemão","eu"],["a","Suíça","Berna","o franco suíço","alemão, francês, italiano e romanche","eu"],["a","Áustria","Viena","o euro","alemão","eu"],
+["a","Suécia","Estocolmo","a coroa sueca","sueco","eu"],["a","Noruega","Oslo","a coroa norueguesa","norueguês","eu"],["a","Dinamarca","Copenhague","a coroa dinamarquesa","dinamarquês","eu"],
+["a","Finlândia","Helsinque","o euro","finlandês e sueco","eu"],["a","Polônia","Varsóvia","o zloty","polonês","eu"],["a","Grécia","Atenas","o euro","grego","eu"],
+["a","Turquia","Ancara","a lira turca","turco","entre a Europa e a Ásia"],["a","Rússia","Moscou","o rublo","russo","entre a Europa e a Ásia"],["a","Ucrânia","Kiev","a grívnia","ucraniano","eu"],
+["a","China","Pequim","o yuan","mandarim","as"],["o","Japão","Tóquio","o iene","japonês","as"],["a","Coreia do Sul","Seul","o won sul-coreano","coreano","as",["coreia"]],
+["a","Índia","Nova Délhi","a rupia indiana","hindi e inglês, entre outros","as"],["a","Tailândia","Bangcoc","o baht","tailandês","as"],["o","Vietnã","Hanói","o dong","vietnamita","as"],
+["as","Filipinas","Manila","o peso filipino","filipino e inglês","as"],["a","Arábia Saudita","Riade","o rial saudita","árabe","as"],["o","Irã","Teerã","o rial iraniano","persa","as"],
+["o","Iraque","Bagdá","o dinar iraquiano","árabe e curdo","as"],["o","Paquistão","Islamabad","a rupia paquistanesa","urdu e inglês","as"],
+["a","Austrália","Camberra","o dólar australiano","inglês","oc"],["a","Nova Zelândia","Wellington","o dólar neozelandês","inglês e maori","oc"],
+["o","Egito","o Cairo","a libra egípcia","árabe","af"],
+["a","África do Sul","","o rand","onze idiomas oficiais, como o zulu, o xhosa e o inglês","af",[],"A África do Sul tem três capitais: Pretória, Cidade do Cabo e Bloemfontein."],
+["a","Nigéria","Abuja","a naira","inglês","af"],["o","Marrocos","Rabat","o dirham marroquino","árabe e berbere","af"],["o","Quênia","Nairóbi","o xelim queniano","suaíli e inglês","af"],
+["a","Angola","Luanda","o kwanza","português","af"],["o","Moçambique","Maputo","o metical","português","af"]];
+PAIS.forEach(([art,p,cap,moeda,idi,cont,al,capTxt])=>{
+  const de=DE[art]+" "+p,em=EM[art]+" "+p,al2=al||[];
+  const keys=N(p).map(ST).concat(al2.flatMap(x=>N(x).map(ST)));
+  const cv=[`qual é a capital ${de}`,`capital ${de}`,`qual a capital ${de}`].concat(al2.map(x=>`capital ${DE[art]||"de"} ${x}`));
+  RAW.push([cv,capTxt||`A capital ${de} é ${cap}${/\.$/.test(cap)?"":"."}`,keys]);
+  RAW.push([[`qual é a moeda ${de}`,`qual a moeda ${de}`,`moeda ${de}`,`qual dinheiro se usa ${em}`].concat(al2.map(x=>`moeda ${DE[art]||"de"} ${x}`)),`A moeda ${de} é ${moeda}.`,keys]);
+  RAW.push([[`qual idioma se fala ${em}`,`qual é o idioma ${de}`,`qual a língua ${de}`,`qual língua se fala ${em}`].concat(al2.map(x=>`idioma ${DE[art]||"de"} ${x}`)),`${capF(em)} se fala ${idi}.`,keys]);
+  RAW.push([[`em que continente fica ${art?art+" ":""}${p}`,`qual é o continente ${de}`].concat(al2.map(x=>`continente ${DE[art]||"de"} ${x}`)),`${capF((art?art+" ":"")+p)} fica ${NA[cont]||cont}.`,keys]);
+});
+// [de + nome, capital, região]
+const ESTADOS=[["do Acre","Rio Branco","Norte"],["de Alagoas","Maceió","Nordeste"],["do Amapá","Macapá","Norte"],["do Amazonas","Manaus","Norte"],["da Bahia","Salvador","Nordeste"],["do Ceará","Fortaleza","Nordeste"],["do Distrito Federal","Brasília","Centro-Oeste"],["do Espírito Santo","Vitória","Sudeste"],["de Goiás","Goiânia","Centro-Oeste"],["do Maranhão","São Luís","Nordeste"],["de Mato Grosso","Cuiabá","Centro-Oeste"],["de Mato Grosso do Sul","Campo Grande","Centro-Oeste"],["de Minas Gerais","Belo Horizonte","Sudeste"],["do Pará","Belém","Norte"],["da Paraíba","João Pessoa","Nordeste"],["do Paraná","Curitiba","Sul"],["de Pernambuco","Recife","Nordeste"],["do Piauí","Teresina","Nordeste"],["do Rio de Janeiro","Rio de Janeiro","Sudeste"],["do Rio Grande do Norte","Natal","Nordeste"],["do Rio Grande do Sul","Porto Alegre","Sul"],["de Rondônia","Porto Velho","Norte"],["de Roraima","Boa Vista","Norte"],["de Santa Catarina","Florianópolis","Sul"],["de São Paulo","São Paulo","Sudeste"],["de Sergipe","Aracaju","Nordeste"],["do Tocantins","Palmas","Norte"]];
+ESTADOS.forEach(([de,cap,reg])=>{
+  const nome=de.replace(/^(do|da|de) /,""),keys=N(nome).map(ST);
+  RAW.push([[`qual é a capital ${de}`,`capital ${de}`,`qual a capital ${de}`],`A capital do estado ${de} é ${cap}.`,keys]);
+  RAW.push([[`qual é a região ${de}`,`em qual região fica o estado ${de}`,`região ${de}`],`O estado ${de} fica na região ${reg}.`,keys]);
+});
+// [de + nome, símbolo, número atômico]
+const ELEM=[["do hidrogênio","H",1],["do hélio","He",2],["do lítio","Li",3],["do carbono","C",6],["do nitrogênio","N",7],["do oxigênio","O",8],["do neônio","Ne",10],["do sódio","Na",11],["do magnésio","Mg",12],["do alumínio","Al",13],["do silício","Si",14],["do fósforo","P",15],["do enxofre","S",16],["do cloro","Cl",17],["do argônio","Ar",18],["do potássio","K",19],["do cálcio","Ca",20],["do titânio","Ti",22],["do ferro","Fe",26],["do níquel","Ni",28],["do cobre","Cu",29],["do zinco","Zn",30],["da prata","Ag",47],["do estanho","Sn",50],["do iodo","I",53],["da platina","Pt",78],["do ouro","Au",79],["do mercúrio","Hg",80],["do chumbo","Pb",82],["do urânio","U",92]];
+ELEM.forEach(([de,sim,num])=>{
+  const nome=de.replace(/^(do|da) /,""),keys=N(nome).map(ST);
+  RAW.push([[`qual é o símbolo químico ${de}`,`símbolo químico ${de}`,`qual o símbolo ${de}`],`O símbolo químico ${de} é ${sim}.`,keys]);
+  RAW.push([[`qual é o número atômico ${de}`,`número atômico ${de}`,`qual o número atômico ${de}`],`O número atômico ${de} é ${num}.`,keys]);
 });
 
 const entries=RAW.map(([qs,a,keys])=>{
@@ -128,6 +171,9 @@ const entries=RAW.map(([qs,a,keys])=>{
   const qstems=qn.map(t=>cont(t));
   let k=(keys&&keys.length)?keys.map(x=>ST(N(x)[0]||x)):[...new Set(qstems[0].filter(s=>!GENERIC.has(s)))];
   if(!k.length)k=qstems[0];
+  // chaves escritas à mão com poucas letras ("plane") viram o radical completo que aparece nas perguntas ("planet")
+  const allQ=new Set(qstems.flat());
+  k=[...new Set(k.flatMap(x=>{const m=[...allQ].filter(q=>q!==x&&q.startsWith(x));return m.length?m.concat(allQ.has(x)?[x]:[]):[x]}))];
   return{qs,a,k:new Set(k),qstems,defs:qn.map(t=>/^(o que|que)\b/.test(t.join(" ")))};
 });
 const DEF_CUE=/\b(o que|que e|que sao|significa|quer dizer|explica\w*|defin\w*|conceito|me fala|me conta|fale)\b/;
@@ -195,7 +241,9 @@ function handle(text,toks){
 /* ---------------- WIKIPÉDIA (opcional) ---------------- */
 const Q_START=/^(?:(?:voce|vc)?\s*sabe\s+)?(?:me\s+)?(?:o que|que|quem|onde|quando|quanto|quantos|quantas|qual|quais|como funciona\w*|por que|porque|pq|fala sobre|fale sobre|explica\w*|pesquis\w+|procur\w+|conta sobre|me fala|me conta|me explica|me diz)\b/;
 function wantsWiki(text){
-  const norm=N(text).join(" ");
+  let norm=N(text).join(" ");
+  // "me fala sobre X", "pesquisa X pra mim" são pedidos de pesquisa; "por que me sinto assim" não é
+  norm=norm.replace(/^(voce |vc )?(sabe )?me (fala|conta|explica|diz)\b/,"$1$2fala").replace(/\b(pra|para) mim\b/g,"").replace(/\bpor favor\b/g,"").replace(/\s+/g," ").trim();
   if(/\b(voce|vc|te|seu|sua|teu|tua|meu|minha|eu|comigo|mim|me)\b/.test(norm))return false;
   return Q_START.test(norm)&&norm.split(" ").length>=2;
 }
@@ -206,11 +254,11 @@ function topic(text){
     /^ (o que (é|e|s[aã]o|significa|quer dizer)|que (é|e|s[aã]o)|quem (é|e|foi|era|s[aã]o|foram)|onde (fica|ficam|é|e|foi)|quando (foi|nasceu|morreu|aconteceu|come[cç]ou|acabou)|como funciona\w*|por que|porque|pq|qual (é|e|foi|era)|quais (s[aã]o|foram)|quanto (é|e|custa|mede|pesa)|quantos|quantas) /
   ];
   rules.forEach(r=>{t=t.replace(r," ")});
-  return t.replace(/^ (o|a|os|as|um|uma) /," ").trim();
+  return t.replace(/ (pra|para) mim\s*$/," ").replace(/ por favor\s*$/," ").replace(/^ (o|a|os|as|um|uma) /," ").trim();
 }
 function sentences(extract,keepParens){
   let s=String(extract||"").replace(/\s+/g," ").trim();
-  if(!keepParens)s=s.replace(/\s*\([^)]*\)/g,"").replace(/\s+/g," ").trim();
+  if(!keepParens){let g=0;while(/\([^()]*\)/.test(s)&&g++<6)s=s.replace(/\s*\([^()]*\)/g,"");s=s.replace(/\s*\([^)]*$/,"").replace(/\s+/g," ").trim()}
   if(!s||/\b(pode|podem) (se )?(referir|significar)|\brefere-se a:?$/i.test(s))return null;
   return s.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú])/);
 }
@@ -223,28 +271,61 @@ function clean(extract,keepParens){
   if(!keepParens&&parts[1]&&(parts[0]+" "+parts[1]).length<=300)n=2;
   return{text:cut(parts.slice(0,n).join(" ")),rest:parts.slice(n)};
 }
+const CK="companion_wikic",CMAX=200;let wc=null;
+const lsGet=()=>{try{return root.localStorage.getItem(CK)}catch(e){return null}};
+function cacheLoad(){if(!wc){try{wc=JSON.parse(lsGet()||"{}")}catch(e){wc={}}}return wc}
+function cacheSave(){try{const ks=Object.keys(wc);if(ks.length>CMAX)ks.sort((a,b)=>wc[a].t-wc[b].t).slice(0,ks.length-CMAX).forEach(k=>delete wc[k]);root.localStorage.setItem(CK,JSON.stringify(wc))}catch(e){}}
+function clearCache(){wc={};try{root.localStorage.removeItem(CK)}catch(e){}}
+async function getJson(url,f,timeout){
+  const ctl=typeof AbortController!=="undefined"?new AbortController():null;
+  const to=setTimeout(()=>ctl&&ctl.abort(),timeout||4500);
+  try{const r=await f(url,ctl?{signal:ctl.signal}:{});if(!r.ok)return null;return await r.json()}
+  catch(e){return null}finally{clearTimeout(to)}
+}
+// Procura um resumo na Wikipédia. Resultados ficam guardados no aparelho (a Yui "aprende" e passa a responder offline).
 async function wiki(tp,opts){
   opts=opts||{};
-  if(!tp||tp.length<2||(typeof navigator!=="undefined"&&navigator.onLine===false))return null;
+  if(!tp||tp.length<2)return null;
+  const key=N(tp).join(" ")+(opts.dates?"|d":""),useCache=opts.cache!==false;
+  if(useCache){const c=cacheLoad()[key];if(c){c.t=Date.now();return{title:c.v.title,extract:c.v.extract,rest:c.v.rest.slice(),cached:true}}}
+  if(typeof navigator!=="undefined"&&navigator.onLine===false)return null;
   const f=opts.fetch||root.fetch;if(!f)return null;
   const base=opts.base||"https://pt.wikipedia.org/w/api.php";
-  const get=async url=>{
-    const ctl=typeof AbortController!=="undefined"?new AbortController():null;
-    const to=setTimeout(()=>ctl&&ctl.abort(),opts.timeout||4500);
-    try{const r=await f(url,ctl?{signal:ctl.signal}:{});if(!r.ok)return null;return await r.json()}
-    catch(e){return null}finally{clearTimeout(to)}
-  };
-  const q=`${base}?action=query&format=json&formatversion=2&origin=*&list=search&srlimit=1&srsearch=${encodeURIComponent(tp)}`;
-  const s=await get(q);
+  const s=await getJson(`${base}?action=query&format=json&formatversion=2&origin=*&list=search&srlimit=1&srsearch=${encodeURIComponent(tp)}`,f,opts.timeout);
   const hit=s&&s.query&&s.query.search&&s.query.search[0];
   if(!hit)return null;
-  const e=await get(`${base}?action=query&format=json&formatversion=2&origin=*&prop=extracts&exintro=1&explaintext=1&redirects=1&titles=${encodeURIComponent(hit.title)}`);
+  const e=await getJson(`${base}?action=query&format=json&formatversion=2&origin=*&prop=extracts&exintro=1&explaintext=1&redirects=1&titles=${encodeURIComponent(hit.title)}`,f,opts.timeout);
   const pg=e&&e.query&&e.query.pages&&e.query.pages[0];
   const c=pg&&clean(pg.extract,opts.dates);
-  return c?{title:hit.title,extract:c.text,rest:c.rest}:null;
+  if(!c)return null;
+  const out={title:hit.title,extract:c.text,rest:c.rest};
+  if(useCache){cacheLoad()[key]={t:Date.now(),v:{title:out.title,extract:out.extract,rest:out.rest.slice(0,4)}};cacheSave()}
+  return out;
 }
+/* ---------------- CLIMA (Open-Meteo, sem chave) E COISAS QUE MUDAM TODA HORA ---------------- */
+const WMO={0:"céu limpo",1:"quase sem nuvens",2:"parcialmente nublado",3:"nublado",45:"com neblina",48:"com neblina",51:"com garoa",53:"com garoa",55:"com garoa",56:"com garoa congelante",57:"com garoa congelante",61:"com chuva",63:"com chuva",65:"com chuva forte",66:"com chuva congelante",67:"com chuva congelante",71:"com neve",73:"com neve",75:"com neve forte",77:"com grãos de neve",80:"com pancadas de chuva",81:"com pancadas de chuva",82:"com pancadas de chuva fortes",85:"com pancadas de neve",86:"com pancadas de neve",95:"com trovoada",96:"com trovoada e granizo",99:"com trovoada e granizo"};
+const WEATHER_RE=/\b(quantos graus|que temperatura|qual a temperatura|temperatura (em|no|na|de)|como esta o (tempo|clima)|clima (em|no|na|de)|previsao do tempo|vai chover|esta chovendo|esta (calor|frio) (em|no|na)|tempo (em|no|na) )/;
+function weatherAsk(text,toks){
+  const norm=toks.join(" ");
+  if(!WEATHER_RE.test(norm))return null;
+  const m=String(text).match(/\b(?:em|no|na|de|para|pra)\s+([A-Za-zÀ-ú'. -]{2,40}?)\s*[?!.]*$/i);
+  const city=m?m[1].replace(/\b(hoje|agora|amanh[ãa]|neste momento)\b/ig,"").trim():"";
+  return{city:/^(hoje|agora|amanh[ãa]|ai|aí|aqui)?$/i.test(city)?"":city};
+}
+async function weather(city,opts){
+  opts=opts||{};
+  if(!city||(typeof navigator!=="undefined"&&navigator.onLine===false))return null;
+  const f=opts.fetch||root.fetch;if(!f)return null;
+  const g=await getJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=pt&format=json`,f,opts.timeout);
+  const r=g&&g.results&&g.results[0];if(!r)return null;
+  const w=await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${r.latitude}&longitude=${r.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto`,f,opts.timeout);
+  const c=w&&w.current;if(!c||typeof c.temperature_2m!=="number")return null;
+  return{place:r.name+(r.admin1&&r.admin1!==r.name?", "+r.admin1:""),temp:Math.round(c.temperature_2m),feels:Math.round(c.apparent_temperature),desc:WMO[c.weather_code]||"",wind:Math.round(c.wind_speed_10m)};
+}
+const REALTIME_RE=/\b(dolar|bitcoin|cotacao|bolsa de valores|placar|resultado do jogo|ultimas noticias|noticias de hoje|preco da gasolina|quanto esta o dolar)\b/;
+const realtimeAsk=norm=>REALTIME_RE.test(norm);
 
-const api={version:"1.0",entries,find,handle,wiki,wantsWiki,topic,clean,N,
+const api={version:"1.1",entries,find,handle,wiki,weather,weatherAsk,realtimeAsk,clearCache,cont,ST,wantsWiki,topic,clean,N,
   // frases para o índice do modelo (só as 2 primeiras de cada entrada, para economizar memória/cache)
   items:()=>{const o=[];entries.forEach((e,i)=>e.qs.slice(0,2).forEach(t=>o.push({id:"kb:"+i,t})));return o}};
 root.Knowledge=api;

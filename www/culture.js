@@ -161,7 +161,11 @@ function find(toks){
   ENT.forEach(e=>e.al.forEach(a=>{
     if(!a.tk.length||(a.amb&&!cue))return;
     for(let i=0;i+a.tk.length<=toks.length;i++){
-      if(a.tk.every((x,j)=>toks[i+j]===x)){if(!best||a.tk.length>best.len)best={ent:e,len:a.tk.length}}
+      if(a.tk.every((x,j)=>toks[i+j]===x)){
+        const nx=toks[i+a.tk.length];                                   // "gta 6", "mario 3": outra edição, não é o que está na base
+        if(nx&&/^(\d+|ii|iii|iv|v|vi|vii|viii|ix|x)$/.test(nx)&&!/^\d/.test(a.tk[a.tk.length-1]))continue;
+        if(!best||a.tk.length>best.len)best={ent:e,len:a.tk.length}
+      }
     }
   }));
   return best&&best.ent;
@@ -248,7 +252,7 @@ function reply(res,o){
   }
   return null;
 }
-const api={version:"1.0",ENT,TYPES,ask,find,reply,recommend,more:e=>e.x||null,V,N};
+const api={version:"1.1",ENT,TYPES,ask,find,reply,recommend,more:e=>e.x||null,V,N};
 root.Culture=api;
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);

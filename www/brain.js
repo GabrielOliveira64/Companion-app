@@ -24,7 +24,7 @@ const D=[
  "{olá|oi oi|e aí}, {eu estava com saudade|eu estava te esperando|que bom que você chegou}",
  "{oi|olá} [nome], o {dia|mundo} está {lindo|bem divertido|cheio de surpresas} {hoje|agora}",
  "{você chegou|chegou você}! {meu momento favorito|a melhor hora} do dia {é agora|chegou}"]},
-{id:"estado",o:1,t:"q",k:["tudo bem","como vai","como voce esta","como voce ta","como esta voce","voce esta bem","tudo certo","e voce","e vc"],
+{id:"estado",o:1,t:"q",k:["tudo bem","como vai","como voce esta","como voce ta","como esta voce","voce esta bem","tudo certo"],
  ex:["tudo bem?","como você está?","tá tudo bem com você?","como você tá hoje?","e você, como está?","tudo certo por aí?","como vai você?","você está bem?","como foi o seu dia?","como você se sente hoje?","e você?","e você, como tá?"],
  c:["{estou|tô} {ótima|muito bem|super bem|feliz} {agora que você chegou|brincando por aqui|explorando o mundo}",
  "{estou|tô} {bem|animada|cheia de energia}, {e você|e como você está}?",
@@ -97,7 +97,7 @@ const D=[
  c:["{tchau|até logo|até mais}, [nome]! {vou sentir|já estou com} {saudade|saudadinha}",
  "{volta logo|não demora}! {eu fico|vou ficar} {aqui te esperando|brincando sozinha|de guarda}",
  "{até a próxima|até amanhã|até já}! {foi muito divertido|adorei conversar} com você"]},
-{id:"obrigado",k:["obrigado","obrigada","valeu","agradeco","brigado"],
+{id:"obrigado",k:["obrigado","obrigada","valeu","agradeco","=brigado","=brigadao"],
  ex:["obrigado","muito obrigada","valeu","brigadão","agradeço","valeu mesmo","obrigado pela ajuda"],
  c:["{de nada|imagina|por nada}, {sempre|eu sempre} {que precisar|que quiser}, {estou|eu estou} {aqui|por perto}",
  "{fico feliz|que bom} {em ajudar|que você gostou}! {conta comigo|pode contar comigo}",
@@ -164,8 +164,8 @@ const STORY=[
 
 /* ---------- Utilitários ---------- */
 const N=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(Boolean);
-const ST=w=>w.length>5?w.slice(0,5):w;
-D.forEach(d=>{d.K=d.k.map(k=>{const t=N(k);return{s:t.map(ST).join(" "),n:t.length}})});
+const ST=w=>w.length>6?w.slice(0,6):w;   // 6 letras: "animal" não casa com "animado", "brigadeiro" não casa com "brigado"
+D.forEach(d=>{d.K=d.k.map(k=>{const ex=k[0]==="=",t=N(ex?k.slice(1):k);return{s:ex?t.join(" "):t.map(ST).join(" "),n:t.length,ex}})});
 const store={get:k=>{try{return root.localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{root.localStorage.setItem(k,v)}catch(e){}}};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -253,7 +253,7 @@ function yesNo(t){
 }
 
 /* ---------- Compreensão ---------- */
-const T={ACCEPT:.60,SOFT:.47,MARGIN:.06,CRISE:.60,KW1:.74,KWN:.90};
+const T={ACCEPT:.60,SOFT:.47,MARGIN:.06,CRISE:.60,CRISE_EMB:.72,KW1:.74,KWN:.90};
 let E={fn:null,items:[],vecs:[],ready:false,error:null};
 async function attach(embedFn,opts){
   opts=opts||{};
@@ -303,16 +303,40 @@ function ensureMind(){
 let EXPIRE_MS=4*60*1000,lastPersonaUsed="",lastTraceStr="";
 function resetTransient(){ctx.last=null;ctx.sup=null;ctx.game=null;ctx.tale=null;ctx.lastAns=null;ctx.recPending=false;ctx.subject=null;ctx.lastQ="";ctx.lastKeys=null}
 const fe=ev=>{if(MI()&&mem.self)MI().feel(mem.self,ev)};
+const TEACH_RE=/^\s*(?:yui,?\s*)?(?:aprenda|saiba|lembre|lembra|anote|anota|guarde|guarda|memorize)\s+(?:que\s+)?(.{2,80}?)\s+(é|e|são|sao|foi|era|significa|quer dizer)\s+(.{2,200}?)\s*[.!]?\s*$/i;
+function teachMatch(text){
+  if(/\?/.test(text))return null;
+  const m=String(text).match(TEACH_RE);
+  if(!m||/^(qual|quais|quem|que|quando|onde|como|quanto|se)\b/i.test(m[1].trim()))return null;
+  const v=m[2].toLowerCase();return{s:m[1].trim(),v:v==="e"?"é":v==="sao"?"são":v,a:m[3].trim()};
+}
+const you=t=>t.replace(/\bmeus\b/gi,"seus").replace(/\bminhas\b/gi,"suas").replace(/\bmeu\b/gi,"seu").replace(/\bminha\b/gi,"sua");
+function askTaught(toks){
+  const f=mem.facts,K=KN();
+  if(!prefs.memory||!f||!f.taught||!f.taught.length||!K)return null;
+  const norm=toks.join(" ");
+  if(!QSTART_RE.test(norm))return null;
+  const u=new Set(K.cont(toks));if(!u.size)return null;
+  let best=null;
+  f.taught.forEach(it=>{
+    const st=K.cont(N(it.s));
+    if(st.length&&st.every(x=>u.has(x))&&u.size<=st.length+3&&(!best||st.length>best.n))best={it,n:st.length};
+  });
+  return best&&best.it;
+}
+const ESTADO_RE=/^e (voce|vc|tu|o seu( dia)?|a sua|o teu)$|\b(bem|otimo|tranquil[oa]|ok|beleza|tudo certo|de boa)\b.*\be (voce|vc|tu|o seu( dia)?|a sua|o teu)$/;
+const FACT_HIST=/\bhistoria (do|da|de|dos|das|sobre)\b/;   // "história do Brasil" é assunto, não um pedido de conto
 const BREAK_RE=/\b(tchau|ate logo|ate mais|ate amanha|piada|brincar|jogar|historia|outro assunto|mudar de assunto|chega de)\b/;
 const MORE_RE=/^(me )?(conta|fala|diz|explica)( mais)?( sobre isso)?$|^e (mais|depois)$|^(mais|continua|continue|prossiga)( alguma coisa| detalhes)?$|^(me )?explica melhor$|^pode explicar( melhor)?$|^(por que|porque)$|^mais detalhes$|^quero saber mais$|^fala mais$/;
 const PRON_RE=/\b(ele|ela|dele|dela|nele|nela|disso|desse|dessa|isso|esse|essa)\b/;
 const QSTART_RE=/^(quando|onde|quem|como|o que|que|por que|porque|qual|quais|quanto|quantos|quantas|de onde|com quem|em que)\b/;
 const NOREP=new Set(["a","o","as","os","no","na","em","de","do","da","sobre","quanto","pro","pra"]);
 // troca a "entidade" da pergunta anterior: "qual a capital da frança" + "itália" -> "qual a capital da itália"
+const KST=w=>KN()&&KN().ST?KN().ST(w):ST(w);   // mesmo "radical" que a base de conhecimento usa
 function rewriteEntity(q,keys,ne){
   const words=String(q).toLowerCase().replace(/[?!.,]/g,"").split(/\s+/).filter(Boolean);
   const ks=new Set((keys||[]).map(String));
-  const nw=words.map(w=>ST(N(w)[0]||""));
+  const nw=words.map(w=>KST(N(w)[0]||""));
   const i=nw.findIndex(w=>ks.has(w));
   if(i<0)return null;
   let j=i;while(j+1<words.length&&ks.has(nw[j+1]))j++;
@@ -362,6 +386,7 @@ async function _analyze(text,f){
   const useRules=f.rules!==false,useKw=f.kw!==false,useEmb=f.emb!==false;
   const toks=N(text),norm=toks.join(" ");
   const M=MI(),C=CU(),R=CR(),K=KN();
+  let wantSearch=false;
   if(useRules){
     if(CRISE_RE.test(norm))return{id:"crise",via:"regra",score:1};
     if(/^(esquece( isso)?|esquece tudo isso|muda de assunto|mudar de assunto|novo assunto|recomecar|vamos recomecar)$/.test(norm))return{id:"reset_ctx",via:"regra",score:1};
@@ -370,11 +395,19 @@ async function _analyze(text,f){
     const yn=yesNo(toks);if(yn)return{id:yn,via:"regra",score:1};
     if(toks.length===1&&toks[0]==="vamos"&&!ctx.last)return{id:"brincar",via:"regra",score:1};
     if(M&&mem.facts&&prefs.memory){const rc=M.recall(text,mem.facts,mem.name);if(rc)return{id:"recall",text:rc,via:"regra",score:1}}
+    {const tc=teachMatch(text);if(tc)return{id:"teach",t:tc,via:"regra",score:1}}
+    {const td=askTaught(toks);if(td)return{id:"taught",item:td,via:"memória",score:1}}
+    if(ctx.last==="cidade"&&toks.length<=5)return{id:"weather",city:String(text).replace(/[?!.]/g,"").replace(/^(em|no|na|de)\s+/i,"").trim(),via:"regra",score:1};
+    if(K){
+      const wq=K.weatherAsk(text,toks);if(wq)return{id:"weather",city:wq.city,via:"regra",score:1};
+      if(K.realtimeAsk(norm))return{id:"realtime",via:"regra",score:1};
+    }
+    wantSearch=/\b(pesquis\w*|procur\w*|busc\w*)\b/.test(norm)&&prefs.wiki&&K&&K.wantsWiki(text);
     if(K){
       const h=K.handle(text,toks);if(h)return{...h,via:"regra",score:1};
-      const k1=K.find(toks,null);if(k1)return{id:"kb",kb:k1.i,via:"base",score:k1.score};
+      const k1=wantSearch?null:K.find(toks,null);if(k1)return{id:"kb",kb:k1.i,via:"base",score:k1.score};
     }
-    if(C){const c=C.ask(text,toks,ctx);if(c)return{id:"cult",res:c,via:"cultura",score:1}}
+    if(C&&!wantSearch){const c=C.ask(text,toks,ctx);if(c)return{id:"cult",res:c,via:"cultura",score:1}}
     if(R){const r=R.ask(text,toks);if(r)return{id:"create",req:r,via:"criar",score:1}}
     if(ctx.sup&&M){const toHer=/\b(voce|vc|tu)\b/.test(norm)&&!/\b(o que voce faria|voce acha que eu|voce me ajuda|me ajuda)\b/.test(norm);if(!BREAK_RE.test(norm)&&!toHer&&!(K&&K.wantsWiki(text)))return{id:"support",via:"apoio",score:1};ctx.sup=null}
     if(ctx.last==="w"&&toks.length<=8&&R)return{id:"wyr_react",via:"regra",score:1};
@@ -382,8 +415,9 @@ async function _analyze(text,f){
   }
   const cand={};
   if(useKw){
-    const tx=" "+toks.map(ST).join(" ")+" ";
-    D.forEach(d=>{let s=0;d.K.forEach(k=>{if(tx.includes(" "+k.s+" "))s=Math.max(s,k.n>1?T.KWN:T.KW1)});if(s)cand[d.id]={s,via:"palavra"}});
+    const tx=" "+toks.map(ST).join(" ")+" ",txe=" "+toks.join(" ")+" ";
+    D.forEach(d=>{let s=0;d.K.forEach(k=>{if((k.ex?txe:tx).includes(" "+k.s+" "))s=Math.max(s,k.n>1?T.KWN:T.KW1)});if(s)cand[d.id]={s,via:"palavra"}});
+    if(ESTADO_RE.test(norm))cand.estado={s:T.KWN+.01,via:"palavra"};
   }
   const embS={};
   if(useEmb&&E.ready){
@@ -394,8 +428,8 @@ async function _analyze(text,f){
       if(it.id.slice(0,3)==="kb:"){const j=+it.id.slice(3);if(!(j in kbS)||s>kbS[j])kbS[j]=s;return}
       if(!(it.id in embS)||s>embS[it.id])embS[it.id]=s;
     });
-    if(useRules&&K){const k2=K.find(toks,kbS);if(k2)return{id:"kb",kb:k2.i,via:"modelo",score:k2.score}}
-    if(useRules&&embS.crise>=T.CRISE)return{id:"crise",via:"modelo",score:embS.crise};
+    if(useRules&&embS.crise>=T.CRISE_EMB&&toks.length>=3&&!Object.values(cand).some(c=>c.via==="palavra"))return{id:"crise",via:"modelo",score:embS.crise};
+    if(useRules&&K&&!wantSearch){const k2=K.find(toks,kbS);if(k2)return{id:"kb",kb:k2.i,via:"modelo",score:k2.score}}
     for(const id in embS)if(!cand[id]||embS[id]>cand[id].s)cand[id]={s:embS[id],via:"modelo"};
   }
   delete cand.crise;
@@ -405,6 +439,7 @@ async function _analyze(text,f){
     const b=rank[0],second=rank[1]?rank[1].s:0;
     if(b.via==="palavra"||b.s>=T.ACCEPT||(b.s>=T.SOFT&&b.s-second>=T.MARGIN)){id=b.id;via=b.via}
   }
+  if(id==="historia"&&FACT_HIST.test(norm)&&!/\b(uma|um|outra)\b/.test(norm)){id="fb";via="nenhuma"}
   if(useRules&&id!=="fb")id=applyNeg(id,toks,norm);
   if(useRules&&id==="fb"&&f.learned&&f.learned.length)return{id:"learned",items:f.learned,via:"regra",score:1};
   return{id,via,score,top:rank.slice(0,3).map(r=>r.id+":"+r.s.toFixed(2))};
@@ -431,6 +466,14 @@ function generate(id,a){
   }
   if(id==="wyr_react"&&R){ctx.last=null;return finish(pick(R.WYR_REACT))}
   if(id==="recall"){ctx.last=null;return finish(a.text)}
+  if(id==="taught"){ctx.last=null;return finish(cap(you(a.item.s))+" "+a.item.v+" "+you(a.item.a)+".")}
+  if(id==="teach"){
+    ctx.last=null;
+    if(!prefs.memory||!mem.facts)return finish("Minha memória está desligada nas configurações, então não consigo guardar isso.");
+    const t=a.t,f=mem.facts;f.taught=(f.taught||[]).filter(x=>x.s.toLowerCase()!==t.s.toLowerCase());f.taught.push({s:t.s,v:t.v,a:t.a,t:Date.now()});if(f.taught.length>60)f.taught.shift();
+    return finish("Anotado! "+cap(you(t.s))+" "+t.v+" "+you(t.a)+". Vou lembrar disso.");
+  }
+  if(id==="realtime"){ctx.last=null;return finish(pick(["Isso muda toda hora e eu não consigo ver daqui. Quer perguntar outra coisa?","Essa informação muda o tempo todo, e eu não tenho como acompanhar. Posso ajudar com outra coisa?"]))}
   if(id==="learned"){const t=M&&M.learnedReply(a.items);if(t){ctx.last=null;return finish(t)}id="fb"}
   if(id==="support"&&M&&ctx.sup){
     const r=M.support(ctx.sup,a.q);
@@ -468,7 +511,10 @@ function generate(id,a){
       const o=ki?spin(pick(ki.o)):"";if(o)out+=" "+o;
     }else if(id==="wiki"){
       const wi=P&&P.WI[pe]?P.WI[pe]:["Achei na Wikipédia: "];
-      out=spin(pick(wi))+a.wiki.extract+" (Fonte: Wikipédia.)";
+      const numQ=/\b(quantos|quantas|quanto|qual (o )?(preco|valor))\b/.test(N(a.q||"").join(" "));
+      const nums=(a.wiki.extract.match(/\d[\d.,]*/g)||[]).filter(n=>!/^(1[0-9]|20)\d\d$/.test(n));   // anos não contam como resposta numérica
+      const pre=numQ&&!nums.length?"Não encontrei exatamente esse número, mas achei isto sobre o assunto: ":spin(pick(wi));
+      out=pre+a.wiki.extract+" (Fonte: Wikipédia.)";
     }else{
       const t=id==="conta"&&a.err?"zero":id;
       out=cap(spin(pick(P.HT[cm][t]))).replace(/\[v\]/g,a.v||"").replace(/\[d\]/g,a.amanha?"Amanhã":"Hoje");
@@ -505,7 +551,8 @@ function generate(id,a){
     return finish(STORY[0]+" Quer saber o que veio depois?");
   }
   if(id==="oi"&&M&&mem.self){const g=M.greet(mem.self,mem);if(g){ctx.last=null;return finish(g)}}
-  if(id==="estado"&&M&&mem.self){const st=M.selfText(mem.self);if(st.text){ctx.last=null;return finish(st.text+" E você, como está?")}}
+  const told=id==="estado"&&/\b(bem|otimo|ótimo|tranquilo|tranquila|de boa|ok|tudo certo)\b/i.test(a.q||"")&&/\b(meu|eu|to|tô|estou|tudo)\b/i.test(a.q||"");
+  if(id==="estado"&&M&&mem.self){const st=M.selfText(mem.self);if(st.text){ctx.last=null;return finish(st.text+(told?" Que bom que está tudo bem por aí!":" E você, como está?"))}}
   const it=id==="fb"?F:id==="neg"?NEG:byId[id]||F;
   mem.mood=clamp(mem.mood*.9+(it.m||0),-1,1);
   const pe=personaFor(id),px=(P&&P.PX[pe])||{};
@@ -513,8 +560,9 @@ function generate(id,a){
   let ph=spin(pick(tpl));
   if(it.o&&Math.random()<.6){const op=pick(px.ops||OP[mem.mood>.2?"a":mem.mood<-.2?"s":"n"]);ph=op+", "+(/^Yui/.test(ph)?ph:ph.charAt(0).toLowerCase()+ph.slice(1))}
   let out=fin(cap(ph));
+  if(told){out=out.replace(/[,;]?\s*(e você[^.?!]*\?|como você está\?)\s*$/i,"").trim();if(!/[.!]$/.test(out))out+=".";out="Que bom que está tudo bem por aí! "+out}
   let asked=/\?$/.test(out),qt=asked?it.t:null;
-  if(it.t&&!asked&&(Math.random()<.7||it.t==="g")){out+=" "+cap(spin(pick(TL[it.t])));asked=true;qt=it.t}
+  if(it.t&&!asked&&!told&&(Math.random()<.7||it.t==="g")){out+=" "+cap(spin(pick(TL[it.t])));asked=true;qt=it.t}
   if(!asked&&prefs.persona==="dinamica"&&P&&P.VT_OK.includes(id)&&Math.random()<.2)out+=" "+pick(P.VT);
   ctx.last=(asked&&["b","c","h","g"].includes(qt))?qt:null;
   return finish(out);
@@ -527,11 +575,11 @@ async function moreAnswer(){
   }
   if(la.kind==="cult"){
     const e=la.ent;if(e.x)return finish(e.x);
-    if(prefs.wiki&&K){const w=await K.wiki(e.n);if(w){ctx.lastAns={kind:"wiki",rest:w.rest||[],title:w.title};return finish("Na Wikipédia diz assim: "+w.extract+" (Fonte: Wikipédia.)")}}
+    if(prefs.wiki&&K){const w=await K.wiki(e.n,{cache:prefs.memory});if(w){ctx.lastAns={kind:"wiki",rest:w.rest||[],title:w.title};return finish("Na Wikipédia diz assim: "+w.extract+" (Fonte: Wikipédia.)")}}
     return finish("Isso é o que eu sei de cabeça sobre "+e.n+"!");
   }
   if(la.kind==="kb"){
-    if(prefs.wiki&&K){const w=await K.wiki(K.topic(ctx.lastQ||""));if(w){ctx.lastAns={kind:"wiki",rest:w.rest||[],title:w.title};return finish("Procurei mais na Wikipédia: "+w.extract+" (Fonte: Wikipédia.)")}}
+    if(prefs.wiki&&K){const w=await K.wiki(K.topic(ctx.lastQ||""),{cache:prefs.memory});if(w){ctx.lastAns={kind:"wiki",rest:w.rest||[],title:w.title};return finish("Procurei mais na Wikipédia: "+w.extract+" (Fonte: Wikipédia.)")}}
     return finish("Essa é a resposta que eu tenho de cabeça. Se você ligar a Wikipédia, eu busco mais detalhes!");
   }
   return finish("Sobre o que você quer saber mais?");
@@ -540,12 +588,21 @@ async function moreAnswer(){
 function updateCtx(a,q){
   const K=KN();
   if(a.id==="kb"&&K){const e=K.entries[a.kb];ctx.lastQ=q;ctx.subjN=ctx.n;ctx.lastKeys=[...e.k];ctx.lastAns={kind:"kb",i:a.kb};const m=String(e.qs[0]).match(/^quem (?:foi|é|e) (.+)$/i);ctx.subject=m?m[1]:null}
-  else if(a.id==="cult"&&a.res&&a.res.ent){const e=a.res.ent;ctx.lastQ=q;ctx.subjN=ctx.n;ctx.lastKeys=e.al.flatMap(x=>x.tk.map(ST));ctx.lastAns={kind:"cult",ent:e};ctx.subject=e.n}
-  else if(a.id==="wiki"){ctx.lastQ=q;ctx.subjN=ctx.n;ctx.lastKeys=N(a.tp||"").map(ST);ctx.lastAns={kind:"wiki",rest:(a.wiki.rest||[]).slice(),title:a.wiki.title};ctx.subject=a.wiki.title}
+  else if(a.id==="cult"&&a.res&&a.res.ent){const e=a.res.ent;ctx.lastQ=q;ctx.subjN=ctx.n;ctx.lastKeys=e.al.flatMap(x=>x.tk.map(KST));ctx.lastAns={kind:"cult",ent:e};ctx.subject=e.n}
+  else if(a.id==="wiki"){ctx.lastQ=q;ctx.subjN=ctx.n;ctx.lastKeys=N(a.tp||"").map(KST);ctx.lastAns={kind:"wiki",rest:(a.wiki.rest||[]).slice(),title:a.wiki.title};ctx.subject=a.wiki.title}
   else if(a.id!=="more"&&a.id!=="game"&&a.id!=="support")ctx.lastAns=null;
   if(END_SUP.has(a.id))ctx.sup=null;
 }
-const END_SUP=new Set(["hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
+const END_SUP=new Set(["weather","realtime","taught","teach","hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
+async function weatherAnswer(a){
+  const K=KN();
+  if(!prefs.wiki){ctx.last=null;return finish("Pra ver o clima eu preciso consultar a internet, e isso está desligado nas configurações.")}
+  if(!a.city){ctx.last="cidade";return finish("De qual cidade você quer saber o clima?")}
+  ctx.last=null;
+  const w=await K.weather(a.city);
+  if(!w)return finish("Não consegui ver o clima de "+a.city+" agora. Será que estou sem internet?");
+  return finish("Agora em "+w.place+": "+w.temp+"°C"+(w.desc?", "+w.desc:"")+", com sensação de "+w.feels+"°C.");
+}
 async function reply(text){
   text=String(text||"").trim();
   const M=MI();ensureMind();
@@ -560,11 +617,11 @@ async function reply(text){
   const q=a.q||text,K=KN();
   if(a.id==="fb"&&prefs.wiki&&K&&K.wantsWiki(q)){
     const tp=K.topic(q);
-    const w=await K.wiki(tp,{dates:/nasc|morr|falec|idade/.test(N(q).join(" "))});
+    const w=await K.wiki(tp,{dates:/nasc|morr|falec|idade/.test(N(q).join(" ")),cache:prefs.memory});
     if(w)a={id:"wiki",wiki:w,q,tp};
   }
   lastPersonaUsed="";
-  const out=a.id==="more"?await moreAnswer():generate(a.id,a);
+  const out=a.id==="more"?await moreAnswer():a.id==="weather"?await weatherAnswer(a):generate(a.id,a);
   lastTraceStr="rota: "+a.id+(a.via?" ("+a.via+(typeof a.score==="number"?" "+a.score.toFixed(2):"")+")":"")+(a.top&&a.top.length?" · outras: "+a.top.join(" "):"")+(a.q&&a.q!==text?" · entendi como: “"+a.q+"”":"")+" · personalidade: "+(lastPersonaUsed||"—")+" · contexto antes: "+(cdesc.length?cdesc.join(", "):"nenhum");
   updateCtx(a,q);
   saveMem();
@@ -608,7 +665,7 @@ const TESTS=[
  ["não estou feliz","triste","r"],["não quero brincar","neg","r"],["não estou triste","feliz","r"],["eu não gosto de você","insulto","r"],["não estou com fome","neg","r"],
  ["qual é a capital da França?","kb","r"],["quantos planetas tem o sistema solar?","kb","r"],["quem foi Santos Dumont?","kb","r"],["por que o céu é azul?","kb","r"],["que horas são?","hora","r"],["que dia é hoje?","data","r"],["quanto é 12 vezes 8?","conta","r"],
  ["sim","sim","r"],["claro!","sim","r"],["não","nao","r"],["agora não","nao","r"],
- ["qual a capital da Bolívia?","fb"],["explica física quântica pra mim","fb"],["me ajuda com a lição de matemática","fb"]
+ ["qual a capital do Butão?","fb"],["explica física quântica pra mim","fb"],["me ajuda com a lição de matemática","fb"]
 ];
 async function selfTest(onProgress){
   const saved=ctx.last;ctx.last=null;
@@ -630,7 +687,7 @@ async function selfTest(onProgress){
 
 root.Brain={version:"4.0",reply,count,attach,detach,analyze,selfTest,setPrefs,
   get ready(){return E.ready},get error(){return E.error},
-  reset(){mem={name:"",mood:0,self:null,facts:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null});ctx.recSeen.clear();saveMem()},
+  reset(){mem={name:"",mood:0,self:null,facts:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null});ctx.recSeen.clear();if(KN()&&KN().clearCache)KN().clearCache();saveMem()},
   get lastTrace(){return lastTraceStr},
   newConversation(){resetTransient()},
   _expire(ms){EXPIRE_MS=ms},
