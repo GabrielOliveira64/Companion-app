@@ -15,6 +15,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm install
+      - name: Testes do cérebro
+        run: npm test
       - name: Cache do modelo de compreensão
         uses: actions/cache@v4
         with:
@@ -30,6 +32,20 @@ jobs:
           sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application|' android/app/src/main/AndroidManifest.xml
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Assinar o APK sempre com a mesma chave
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Falta o secret KEYSTORE_BASE64 (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/companion.keystore"
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/companion.keystore" --ks-key-alias companion --ks-pass pass:android --key-pass pass:android "$APK"
+          "$APKSIGNER" verify --print-certs "$APK"
+          rm "$RUNNER_TEMP/companion.keystore"
       - uses: actions/upload-artifact@v4
         with:
           name: companion-apk
