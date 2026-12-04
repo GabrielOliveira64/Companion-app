@@ -15,7 +15,7 @@ const TL={
  b:["Quer brincar de {esconde-esconde|pega-pega|corrida}?","Que tal {uma corrida|um desafio|um jogo de adivinhação}?","Quer que eu {pule|gire|dê uma cambalhota} pra você?","Você escolhe a brincadeira!"],
  c:["Quer {um abraço virtual|conversar sobre isso|um pouco de companhia}?","Eu {estou|fico} aqui, {tá|viu}?","Quer me contar {o que aconteceu|o que houve}?"],
  h:["Quer {que eu continue|saber o final}?","O que você acha que {aconteceu|veio depois}?"],
- g:["Quer brincar, ouvir uma história ou só conversar?","Que tal {brincar|uma história|um papo}?","Posso {brincar|contar uma história|te ouvir} com você?"]};
+ g:["Quer brincar, ouvir uma história ou só conversar?","Que tal {brincar|uma história|um papo}?","Posso {brincar com você|te contar uma história|ficar aqui te ouvindo}?"]};
 
 const D=[
 {id:"oi",t:"q",k:["oi","oie","ola","e ai","opa","bom dia","boa tarde","boa noite","eae","salve","hello"],
@@ -24,13 +24,13 @@ const D=[
  "{olá|oi oi|e aí}, {eu estava com saudade|eu estava te esperando|que bom que você chegou}",
  "{oi|olá} [nome], o {dia|mundo} está {lindo|bem divertido|cheio de surpresas} {hoje|agora}",
  "{você chegou|chegou você}! {meu momento favorito|a melhor hora} do dia {é agora|chegou}"]},
-{id:"estado",o:1,t:"q",k:["tudo bem","como vai","como voce esta","como voce ta","como esta voce","voce esta bem","tudo certo"],
+{id:"estado",o:1,t:"q",k:["tudo bem","como vai","como voce esta","como voce ta","como esta voce","se sentindo bem","voce esta bem","tudo certo"],
  ex:["tudo bem?","como você está?","tá tudo bem com você?","como você tá hoje?","e você, como está?","tudo certo por aí?","como vai você?","você está bem?","como foi o seu dia?","como você se sente hoje?","e você?","e você, como tá?"],
  c:["{estou|tô} {ótima|muito bem|super bem|feliz} {agora que você chegou|brincando por aqui|explorando o mundo}",
  "{estou|tô} {bem|animada|cheia de energia}, {e você|e como você está}?",
  "{hoje|agora} eu {estou|tô} {tranquila|contente|saltitando} {por aqui|aqui no seu mundo}",
  "tudo {bem|ótimo|certinho} por aqui, o meu dia está {colorido|divertido|cheio de aventuras}"]},
-{id:"nome",o:1,t:"q",k:["seu nome","qual seu nome","como voce se chama","quem e voce","quem voce e"],
+{id:"nome",o:1,t:"q",k:["seu nome","teu nome","como te chamam","qual seu nome","como voce se chama","quem e voce","quem voce e"],
  ex:["qual é o seu nome?","como você se chama?","quem é você?","qual seu nome?","você tem nome?","me diz o seu nome","como te chamam?","o que você é?"],
  c:["Eu sou a Yui, a sua companheira do mundo virtual!","Meu nome é Yui! {Prazer|Muito prazer} em te conhecer","Yui, esse é o meu nome. Eu {vivo|moro} aqui no seu mundo"]},
 {id:"meunome",t:"q",k:["meu nome","me chamo","pode me chamar","me chamam"],
@@ -38,31 +38,31 @@ const D=[
  c:["{prazer|muito prazer}, [nome]! {vou lembrar|não vou esquecer} do seu nome {pra sempre|com carinho}",
  "[nome] é um nome {lindo|muito bonito|super legal}! {adorei|amei} {conhecer você|saber disso}",
  "{agora|finalmente} eu sei o seu nome, [nome]! {fiquei|estou} {muito feliz|toda animada}"]},
-{id:"lembra",k:["lembra meu nome","qual e o meu nome","qual meu nome","sabe meu nome","como eu me chamo"],
+{id:"lembra",k:["lembra meu nome","lembra do meu nome","lembra o meu nome","qual e o meu nome","qual meu nome","sabe meu nome","como eu me chamo"],
  ex:["você lembra do meu nome?","qual é o meu nome?","sabe como eu me chamo?","você sabe quem eu sou?"],c:["-"]},
-{id:"elogio",m:.3,t:"q",k:["fofo","lindo","bonito","amo voce","gosto de voce","voce e demais","incrivel","querido","voce e legal"],
+{id:"elogio",m:.3,t:"q",k:["fofo","lindo","bonito","amo voce","gosto de voce","voce e demais","incrivel","querido","voce e legal","bonitinho","bonitinha","gosto muito de voce","voce e o melhor","voce e a melhor"],
  ex:["você é muito fofo","que lindo você","gosto muito de você","eu amo você","você é demais","você é incrível","você é o melhor","você é meu amigo","que bonitinho","você é muito legal","adoro você","você é especial pra mim","você é um amor"],
  c:["{ai|ahh}, que {fofo|gentil} você! {fiquei|estou} {toda envergonhada|muito feliz|derretida}",
  "eu {também|também} {gosto|gosto muito|amo} de {você|estar com você}",
  "você é {muito|super} {especial|legal|gentil} {pra mim|de verdade}",
  "minha cauda está {balançando|pulando|tremendo} de {alegria|felicidade}"]},
-{id:"carinho",m:.3,t:"q",k:["carinho","abraco","cafune","afago","colo","beijo"],
+{id:"carinho",m:.3,t:"q",k:["carinho","abraco","cafune","afago","colo","beijo","abracar"],
  ex:["quero te dar um abraço","vem cá, deixa eu te abraçar","faz um cafuné","vou te fazer carinho","um beijo pra você","dá um abraço","mandando um abraço","quero colo","te dou um beijinho","vem aqui no meu colo"],
  c:["{aaah|hmmm}, {que gostoso|que delícia|isso é bom demais}! {continua|não para|fica mais um pouquinho}",
  "{adoro|amo} {carinho|cafuné|abraço}, {fico|me sinto} {quentinha|sonolenta|toda mole}",
  "{ronrono|faço barulhinhos|fecho os olhinhos} de {felicidade|tanto carinho}",
  "{sinto|senti} {seu carinho|seu abraço} {mesmo|até} aqui no meu mundo"]},
-{id:"brincar",m:.25,t:"b",k:["brincar","brincadeira","jogar","jogo","diversao","vamos brincar","correr","pular","esconde"],
+{id:"brincar",m:.25,t:"b",k:["brincar","brincadeira","jogar","jogo","diversao","vamos brincar","correr","corrida","pular","esconde"],
  ex:["vamos brincar?","quer brincar comigo?","bora jogar alguma coisa","vamos fazer uma brincadeira","vamos brincar de esconde-esconde","quer correr comigo?","vamos pular","quero me divertir","vamos jogar um jogo","bora brincar"],
  c:["{simmm|siiim}, {vamos brincar|bora brincar|vamos}! {eu amo|eu adoro} {correr|pular|explorar} {por aqui|pelo seu mundo}",
  "{eu topo|topo} {qualquer|toda} {brincadeira|aventura}! {pode escolher|você escolhe}",
  "{esconde-esconde|pega-pega|uma corrida|uma exploração} {parece|é} {divertido|a melhor ideia}, {eu começo|vou primeiro}"]},
-{id:"fome",o:1,t:"q",k:["fome","comer","comida","lanche","comendo","almoco","jantar","cafe"],
+{id:"fome",o:1,t:"q",k:["fome","comer","comida","lanche","comendo","almoco","almocar","almocando","jantar","cafe"],
  ex:["estou com fome","tô com fome","vou comer alguma coisa","hora do almoço","vou fazer o jantar","quero comer pizza","vou lanchar","você tem fome?","o que você come?","estou comendo","vou tomar café"],
  c:["eu {amo|adoro} {comer|um lanchinho}, mas no meu mundo eu só como {pixels|estrelinhas|luz colorida}",
  "{nham|hmm}, {que delícia|que vontade de comer}! {coma bastante|aproveite} {por mim|e depois me conta}",
  "eu {me alimento de|como} {pixels|estrelinhas|luz colorida}, mas {queria provar|queria muito provar} o que você {come|está comendo}"]},
-{id:"sono",o:1,t:"c",k:["sono","dormir","cansado","cansada","soneca","descansar","deitar"],
+{id:"sono",o:1,t:"c",k:["sono","dormir","cansado","cansada","soneca","cochilo","cochilar","descansar","deitar"],
  ex:["estou com sono","tô morrendo de sono","quero dormir","vou deitar um pouco","preciso descansar","estou muito cansado","tô cansada","vou tirar uma soneca","já tá tarde, vou dormir","não consigo dormir"],
  c:["{descansa|dorme|vai descansar} {um pouquinho|bem gostoso}, eu {fico|vou ficar} {aqui de guarda|aqui quietinha|cuidando de você}",
  "{soneca|dormir} {é|faz} {bom|bem}! eu também {adoro|amo} {tirar uma soneca|me enroscar pra dormir}",
@@ -77,7 +77,7 @@ const D=[
  c:["{que bom|que maravilha|que notícia boa}! {fico|estou} {feliz|contente} {também|junto com você}",
  "{sua alegria|sua felicidade} {me deixa|deixa o meu mundo} {saltitante|mais colorido|mais brilhante}",
  "{eba|oba}! {vamos comemorar|vamos festejar} {isso|juntos}"]},
-{id:"tedio",o:1,t:"b",k:["tedio","entediado","entediada","nada pra fazer","sem nada pra fazer"],
+{id:"tedio",o:1,t:"b",k:["tedio","entediado","entediada","nada pra fazer","sem nada pra fazer","sem ter o que fazer"],
  ex:["estou entediado","que tédio","tô sem nada pra fazer","não tenho nada pra fazer","tô morrendo de tédio","que dia parado","tô de bobeira"],
  c:["{tédio|ficar parado} {nunca mais|não é comigo}! {vamos|bora} {inventar|fazer} {algo|uma aventura} {divertido|diferente}",
  "{que tal|e se a gente} {explorar|procurar} {cantinhos|segredos|tesouros} {escondidos|do seu mundo}",
@@ -102,15 +102,15 @@ const D=[
  c:["{de nada|imagina|por nada}, {sempre|eu sempre} {que precisar|que quiser}, {estou|eu estou} {aqui|por perto}",
  "{fico feliz|que bom} {em ajudar|que você gostou}! {conta comigo|pode contar comigo}",
  "{disponha|sempre às ordens}, [nome]"]},
-{id:"piada",k:["piada","engracado","faz rir","humor"],
+{id:"piada",k:["piada","quero rir","engracado","faz rir","humor"],
  ex:["me conta uma piada","conta algo engraçado","me faz rir","sabe alguma piada?","quero rir um pouco","fala uma piada"],
  c:["{sabe por que o pixel foi ao médico? porque estava meio quebrado|o que o fantasma disse na realidade aumentada? tô aqui mas não tô|por que o computador ficou com frio? porque deixou as janelas abertas|o que o bichinho falou pro óculos? você enxerga longe}, {hihi|hehe}"]},
 {id:"historia",t:"h",k:["historia","conto","aventura"],
  ex:["me conta uma história","conta um conto","quero ouvir uma história","conta uma aventura","sabe alguma história?","me conta uma história de dormir"],c:["-"]},
-{id:"insulto",m:-.5,k:["burro","idiota","feio","odeio","bobo","estupido","inutil","cala a boca"],
+{id:"insulto",m:-.5,k:["burro","burra","idiota","feio","feia","boba","voce e chato","voce e chata","voce e um chato","voce e uma chata","odeio","bobo","estupido","inutil","cala a boca"],
  ex:["você é burro","você é idiota","eu odeio você","que bicho chato","você é feio","você é bobo","você é um inútil","cala a boca","você não serve pra nada"],
  c:["{ai|poxa}, isso {doeu|me deixou triste} {um pouquinho|no coração}, mas eu {ainda gosto|continuo gostando} de você",
- "{ei|ah}, {isso não é legal|não precisa falar assim}, eu {só quero|quero} {ser seu amigo|brincar com você}",
+ "{ei|ah}, {isso não é legal|não precisa falar assim}, eu {só quero|quero} {ser sua amiga|brincar com você}",
  "{fiquei|estou} {tristinha|chateadinha} {com isso|agora}, mas {tudo bem|eu perdoo}"]},
 {id:"apology",k:["desculpa","me perdoa","perdao","foi mal","me desculpa","desculpe"],
  ex:["desculpa","me perdoa","foi mal, não queria te ofender","me desculpa pelo que eu falei","desculpe por ter falado aquilo"],
@@ -131,7 +131,7 @@ const D=[
  ex:["quero morrer","não quero mais viver","vou me matar","queria sumir pra sempre","não vejo sentido em continuar vivendo","penso em acabar com tudo","quero me machucar","tenho vontade de me cortar","seria melhor se eu não existisse","as pessoas ficariam melhor sem mim","queria me auto desviver","quero me desviver","tô pensando em tirar a minha própria vida","não quero mais acordar","queria desaparecer do mundo","tenho pensado em me jogar da ponte","prefiro estar morto","queria nunca ter nascido"]}
 ];
 const F={id:"fb",t:"g",c:[
- "{não entendi direito|fiquei confuso|essa foi difícil}, mas {adoro|gosto de} {ouvir você|te escutar}",
+ "{não entendi direito|fiquei confusa|essa foi difícil}, mas {adoro|gosto de} {ouvir você|te escutar}",
  "{pode|consegue} {falar|explicar} {de outro jeito|mais uma vez|mais devagarinho}",
  "{hmm|ahn}, {isso é novo pra mim|nunca ouvi isso}! {me conta|explica} {mais|melhor}"]};
 const NEG={id:"neg",t:"q",c:[
@@ -181,14 +181,14 @@ const prefs={persona:"dinamica",wiki:true,memory:true};
 /* ---------- Memória (persistente) ---------- */
 let mem={name:"",mood:0,self:null,facts:null};
 try{const m=JSON.parse(store.get("companion_mem")||"null");if(m&&typeof m==="object")mem={name:String(m.name||""),mood:clamp(+m.mood||0,-1,1),self:m.self||null,facts:m.facts||null}}catch(e){}
-const saveMem=()=>store.set("companion_mem",JSON.stringify(prefs.memory?mem:{name:mem.name,mood:mem.mood,self:mem.self}));
+const saveMem=()=>store.set("companion_mem",JSON.stringify(prefs.memory?mem:{mood:mem.mood,self:mem.self}));
 const ctx={last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recSeen:new Set(),recType:null,recPending:false,recTags:null,lastGame:null,at:0,n:0,subjN:0};   // contexto da conversa (só na sessão)
 const KN=()=>root.Knowledge||null, PS=()=>root.Personas||null;
 function setPrefs(o){
   o=o||{};
   if(o.persona&&PS()&&PS().PERSONAS[o.persona])prefs.persona=o.persona;
   if("wiki" in o)prefs.wiki=!!o.wiki;
-  if("memory" in o)prefs.memory=!!o.memory;
+  if("memory" in o){prefs.memory=!!o.memory;if(!prefs.memory)saveMem()}   // apaga já o que estava gravado
 }
 function personaFor(id){
   const P=PS();
@@ -281,6 +281,7 @@ const NEGW=new Set(["nao","nunca","nem","jamais"]);
 const POS_NEG_RE=/\bnao (estou|to|tou|me sinto|ando|fico|sou)\s+(mais\s+)?(triste|mal|chateado|chateada|sozinho|sozinha|deprimido|deprimida|ruim)\b/;
 function applyNeg(id,toks,norm){
   if(!toks.some(w=>NEGW.has(w)))return id;
+  if(id==="tedio"&&/\bnada (pra|para) fazer\b|\bsem ter o que fazer\b/.test(norm))return id;   // "não tem nada pra fazer"
   switch(id){
     case "feliz":return "triste";
     case "triste":return POS_NEG_RE.test(norm)?"feliz":"triste";
@@ -409,7 +410,7 @@ async function _analyze(text,f){
     }
     if(C&&!wantSearch){const c=C.ask(text,toks,ctx);if(c)return{id:"cult",res:c,via:"cultura",score:1}}
     if(R){const r=R.ask(text,toks);if(r)return{id:"create",req:r,via:"criar",score:1}}
-    if(ctx.sup&&M){const toHer=/\b(voce|vc|tu)\b/.test(norm)&&!/\b(o que voce faria|voce acha que eu|voce me ajuda|me ajuda)\b/.test(norm);if(!BREAK_RE.test(norm)&&!toHer&&!(K&&K.wantsWiki(text)))return{id:"support",via:"apoio",score:1};ctx.sup=null}
+    if(ctx.sup&&M){const opina=M.OPINION_RE.test(norm),toHer=!opina&&/\b(voce|vc|tu)\b/.test(norm)&&!/\b(o que voce faria|voce acha que eu|voce me ajuda|me ajuda)\b/.test(norm);if(!BREAK_RE.test(norm)&&!toHer&&(opina||!(K&&K.wantsWiki(text))))return{id:"support",via:"apoio",score:1};ctx.sup=null}
     if(ctx.last==="w"&&toks.length<=8&&R)return{id:"wyr_react",via:"regra",score:1};
     if(M){const d=M.detect(text);if(d&&d.score>=.8&&emoOk(d,norm,toks))return{id:"emo",d,via:"emocao",score:d.score}}
   }
@@ -417,6 +418,7 @@ async function _analyze(text,f){
   if(useKw){
     const tx=" "+toks.map(ST).join(" ")+" ",txe=" "+toks.join(" ")+" ";
     D.forEach(d=>{let s=0;d.K.forEach(k=>{if((k.ex?txe:tx).includes(" "+k.s+" "))s=Math.max(s,k.n>1?T.KWN:T.KW1)});if(s)cand[d.id]={s,via:"palavra"}});
+    if(cand.lembra)delete cand.meunome;
     if(ESTADO_RE.test(norm))cand.estado={s:T.KWN+.01,via:"palavra"};
   }
   const embS={};
@@ -441,6 +443,7 @@ async function _analyze(text,f){
   }
   if(id==="historia"&&FACT_HIST.test(norm)&&!/\b(uma|um|outra)\b/.test(norm)){id="fb";via="nenhuma"}
   if(useRules&&id!=="fb")id=applyNeg(id,toks,norm);
+  if(id==="insulto"&&/\b(sou|me sinto|me acho)\b/.test(norm))id="triste";   // "eu sou muito burra" é sobre quem fala
   if(useRules&&id==="fb"&&f.learned&&f.learned.length)return{id:"learned",items:f.learned,via:"regra",score:1};
   return{id,via,score,top:rank.slice(0,3).map(r=>r.id+":"+r.s.toFixed(2))};
 }
@@ -675,7 +678,7 @@ async function selfTest(onProgress){
     let m=null;
     if(E.ready&&!r){m=await analyze(p,{rules:false,kw:false,emb:true});mN++;if(m.id===exp)mOk++}
     const f=await analyze(p);
-    const fid=f.id==="emo"?(f.d.v>=0?"feliz":"triste"):f.id;
+    const fid=f.id==="emo"?(f.d.v>=0?"feliz":"triste"):f.id==="create"&&f.req.kind==="story"?"historia":f.id;
     if(fid===exp)fOk++;
     rows.push({p,exp,model:m&&m.id,full:fid,top:f.top,ok:fid===exp,okModel:m?m.id===exp:null});
     if(onProgress)onProgress(i+1,TESTS.length);
@@ -685,7 +688,7 @@ async function selfTest(onProgress){
   return{total:TESTS.length,fullOk:fOk,modelTotal:mN,modelOk:mOk,rows,modelReady:E.ready};
 }
 
-root.Brain={version:"4.0",reply,count,attach,detach,analyze,selfTest,setPrefs,
+root.Brain={version:"4.1",reply,count,attach,detach,analyze,selfTest,setPrefs,
   get ready(){return E.ready},get error(){return E.error},
   reset(){mem={name:"",mood:0,self:null,facts:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null});ctx.recSeen.clear();if(KN()&&KN().clearCache)KN().clearCache();saveMem()},
   get lastTrace(){return lastTraceStr},

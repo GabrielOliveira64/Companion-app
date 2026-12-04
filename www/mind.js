@@ -161,6 +161,7 @@ function respond(d,o){
 }
 
 /* ---------- Conversa de apoio (várias mensagens) ---------- */
+const OPINION_RE=/^(e )?((o que|oq) (voce|vc|tu) (acha|pensa)( (disso|sobre isso))?|(voce|vc|tu) (acha|pensa) o que( disso)?|qual (e )?(a )?sua opiniao( (disso|sobre isso))?)$/;
 const ADVICE_RE=/\b(o que eu faco|o que fazer|me ajuda|me da (uma |um )?(ideia|dica|conselho)|preciso de (ideia|dica|conselho|ajuda)|conselho|o que voce (faria|sugere)|como (eu )?(lido|lidar|resolvo|resolver|supero|superar))\b/;
 const LISTEN_RE=/\bso (quero |preciso )?(desabafar|ouvir|que (voce )?(me )?(escute|ouca)|conversar|falar)\b|\bso escuta\b/;
 const BETTER_RE=/\b(melhorei|to melhor|estou melhor|ja passou|mais calmo|mais calma|me sinto melhor|me ajudou|ajudou muito)\b/;
@@ -181,10 +182,13 @@ function advise(s,d){
 function support(s,text){
   const toks=N(text),norm=toks.join(" "),d=detect(text);
   s.turn++;
-  if(BETTER_RE.test(norm)||(d&&d.v>0&&d.score>=1)){return{end:true,text:"Fico muito feliz de ouvir isso. Você foi corajoso de falar. Se precisar, é só me chamar, tá?"}}
+  if(BETTER_RE.test(norm)||(d&&d.v>0&&d.score>=1)){return{end:true,text:"Fico muito feliz de ouvir isso. Precisou de coragem pra falar disso. Se precisar, é só me chamar, tá?"}}
   if(d&&d.theme&&!s.theme)s.theme=d.theme;
   if(d&&d.persist)s.persist=true;
   if(LISTEN_RE.test(norm)){s.mode="listen";return{text:"Combinado, eu só escuto. Pode falar o que quiser.",ask:"s"}}
+  if(OPINION_RE.test(norm)){
+    const th=THEMES.find(x=>x.id===s.theme);
+    return{text:rp(["Minha opinião sincera?","Se você quer saber o que eu acho:","Pensando no que você me contou:"])+" "+(th?spin(th.ref[0])+" ":"")+"Eu não decidiria nada no calor do momento. O que você sente importa, e dá pra olhar com calma pro que te faz bem e pro que te machuca. O que pesa mais pra você agora?",ask:"s"}}
   if(ADVICE_RE.test(norm)){s.mode="talk";return{text:advise(s,d),ask:"s"}}
   if(d&&d.physical)return{text:PHYS+" "+(PERSIST),ask:"s"};
   if(s.mode==="listen")return{text:rp(LISTENS),ask:"s"};
@@ -253,10 +257,11 @@ const EVT_RE=/\b(?:tenho|vou ter|vou fazer|tem)\s+(?:uma?\s+)?(prova|entrevista|
 function learn(text,facts){
   const t=String(text),out=[];let m;
   if((m=t.match(/\bmeu\s+(gato|gata|cachorro|cachorra|c[aã]o|pet|periquito|coelho|hamster|peixe)\s+(?:se chama|chama-se|chamado|chamada)\s+([A-ZÀ-Úa-zà-ú]{2,20})/i))){facts.pet={kind:m[1].toLowerCase(),name:m[2][0].toUpperCase()+m[2].slice(1).toLowerCase()};out.push({k:"pet",v:facts.pet})}
-  if((m=t.match(/\b(?:eu\s+)?(?:gosto|adoro|amo|curto)\s+(?:muito\s+)?(?:de\s+|do\s+|da\s+|dos\s+|das\s+)?([A-Za-zÀ-úÀ-ÿ0-9 ]{3,32})/i))){
-    const v=cleanV(m[1]);if(v&&!/\b(voce|vc|te|ti|meu|minha|esse|essa|isso)\b/.test(v)&&v.split(" ").length<=4&&addU(facts.likes,v,20))out.push({k:"like",v})}
-  if((m=t.match(/\b(?:eu\s+)?(?:odeio|detesto|n[aã]o gosto\s+(?:de\s+|do\s+|da\s+)?)\s*([A-Za-zÀ-úÀ-ÿ0-9 ]{3,32})/i))){
-    const v=cleanV(m[1]);if(v&&!/\b(voce|vc|te|ti|meu|minha|esse|essa|isso)\b/.test(v)&&v.split(" ").length<=4&&addU(facts.dislikes,v,20))out.push({k:"dislike",v})}
+  const negado=x=>/(^|\s)(n[aã]o|nunca|nem)\s+$/i.test(t.slice(0,x.index));   // "não gosto" / "não odeio"
+  if((m=t.match(/\b(?:eu\s+)?(?:gosto|adoro|amo|curto)\s+(?:muito\s+)?(?:de\s+|do\s+|da\s+|dos\s+|das\s+)?([A-Za-zÀ-úÀ-ÿ0-9 ]{3,32})/i))&&!negado(m)){
+    const v=cleanV(m[1]);if(v&&!/\b(voce|vc|te|ti|meu|minha|esse|essa|isso)\b/.test(v)&&v.split(" ").length<=4){facts.dislikes=facts.dislikes.filter(x=>x!==v);if(addU(facts.likes,v,20))out.push({k:"like",v})}}
+  if((m=t.match(/\b(?:eu\s+)?(?:odeio|detesto|(?:n[aã]o|nem|nunca)\s+(?:gosto|curto)(?:\s+muito)?(?:\s+(?:de|do|da|dos|das)(?=\s))?)\s+([A-Za-zÀ-úÀ-ÿ0-9 ]{3,32})/i))&&!(/^(?:eu\s+)?(odeio|detesto)/i.test(m[0])&&negado(m))){
+    const v=cleanV(m[1]);if(v&&!/\b(voce|vc|te|ti|meu|minha|esse|essa|isso)\b/.test(v)&&v.split(" ").length<=4){facts.likes=facts.likes.filter(x=>x!==v);if(addU(facts.dislikes,v,20))out.push({k:"dislike",v})}}
   if((m=t.match(/\bmeu anivers[aá]rio\s+(?:[eé]|ser[aá])\s+(?:dia\s+|em\s+)?([^.!?]{3,30})/i))){facts.birthday=m[1].trim();out.push({k:"birthday",v:facts.birthday})}
   if((m=t.match(/\b(?:eu\s+)?(?:trabalho|atuo)\s+(?:com|como|de|em|na|no)\s+([^.!?,]{3,30})/i))){facts.work=cleanV(m[1]);out.push({k:"work",v:facts.work})}
   if((m=t.match(/\b(?:eu\s+)?(?:estudo|curso)\s+([^.!?,]{3,30})/i))){facts.study=cleanV(m[1]);out.push({k:"study",v:facts.study})}
@@ -300,6 +305,6 @@ function recall(text,facts,name){
   return null;
 }
 
-root.Mind={version:"1.0",EMO,detect,respond,newSupport,support,advise,newSelf,tick,feel,selfState,selfText,moodEmoji,moodLabel,greet,newFacts,learn,learnedReply,recall,pendingEvent,theme,N};
+root.Mind={version:"1.1",OPINION_RE,EMO,detect,respond,newSupport,support,advise,newSelf,tick,feel,selfState,selfText,moodEmoji,moodLabel,greet,newFacts,learn,learnedReply,recall,pendingEvent,theme,N};
 if(typeof module!=="undefined"&&module.exports)module.exports=root.Mind;
 })(typeof window!=="undefined"?window:globalThis);
