@@ -12,7 +12,7 @@ const OP={
  s:["Hmm","Ah","Puxa","Sabe","Então","Bom"]};
 const TL={
  q:["E você, como está o seu dia?","O que vamos fazer agora?","Me conta mais?","{Quer|Vamos} {explorar|passear} {um pouquinho|pelo seu mundo} comigo?","No que você está pensando?","Quer {brincar de|fazer} alguma coisa?","Fala mais, eu {quero|adoro} ouvir!","E aí, qual é o {plano|próximo passo}?"],
- b:["Quer brincar de {esconde-esconde|pega-pega|corrida}?","Que tal {uma corrida|um desafio|um jogo de adivinhação}?","Quer que eu {pule|gire|dê uma cambalhota} pra você?","Você escolhe a brincadeira!"],
+ b:["Quer começar com um quiz?","Bora um quiz?","Topa um quiz agora?"],
  c:["Quer {um abraço virtual|conversar sobre isso|um pouco de companhia}?","Eu {estou|fico} aqui, {tá|viu}?","Quer me contar {o que aconteceu|o que houve}?"],
  h:["Quer {que eu continue|saber o final}?","O que você acha que {aconteceu|veio depois}?"],
  g:["Quer brincar, ouvir uma história ou só conversar?","Que tal {brincar|uma história|um papo}?","Posso {brincar com você|te contar uma história|ficar aqui te ouvindo}?"]};
@@ -54,9 +54,9 @@ const D=[
  "{sinto|senti} {seu carinho|seu abraço} {mesmo|até} aqui no meu mundo"]},
 {id:"brincar",m:.25,t:"b",k:["brincar","brincadeira","jogar","jogo","diversao","vamos brincar","correr","corrida","pular","esconde"],
  ex:["vamos brincar?","quer brincar comigo?","bora jogar alguma coisa","vamos fazer uma brincadeira","vamos brincar de esconde-esconde","quer correr comigo?","vamos pular","quero me divertir","vamos jogar um jogo","bora brincar"],
- c:["{simmm|siiim}, {vamos brincar|bora brincar|vamos}! {eu amo|eu adoro} {correr|pular|explorar} {por aqui|pelo seu mundo}",
+ c:["{simmm|siiim}, {vamos brincar|bora brincar|vamos}! Eu sei fazer quiz, adivinha e inventar história",
  "{eu topo|topo} {qualquer|toda} {brincadeira|aventura}! {pode escolher|você escolhe}",
- "{esconde-esconde|pega-pega|uma corrida|uma exploração} {parece|é} {divertido|a melhor ideia}, {eu começo|vou primeiro}"]},
+ "{um quiz|uma adivinha|o jogo do você prefere} {parece|é} {divertido|uma ótima ideia}, é só pedir"]},
 {id:"fome",o:1,t:"q",k:["fome","comer","comida","lanche","comendo","almoco","almocar","almocando","jantar","cafe"],
  ex:["estou com fome","tô com fome","vou comer alguma coisa","hora do almoço","vou fazer o jantar","quero comer pizza","vou lanchar","você tem fome?","o que você come?","estou comendo","vou tomar café"],
  c:["eu {amo|adoro} {comer|um lanchinho}, mas no meu mundo eu só como {pixels|estrelinhas|luz colorida}",
@@ -306,7 +306,7 @@ function ensureMind(){
   if(!mem.facts)mem.facts=nf;else for(const k in nf)if(!(k in mem.facts))mem.facts[k]=nf[k];
 }
 let EXPIRE_MS=4*60*1000,lastPersonaUsed="",lastTraceStr="";
-function resetTransient(){ctx.last=null;ctx.sup=null;ctx.game=null;ctx.tale=null;ctx.lastAns=null;ctx.recPending=false;ctx.subject=null;ctx.lastQ="";ctx.lastKeys=null}
+function resetTransient(){ctx.last=null;ctx.sup=null;ctx.game=null;ctx.tale=null;ctx.lastAns=null;ctx.recPending=false;ctx.subject=null;ctx.lastQ="";ctx.lastKeys=null;ctx.toldDay=false;ctx.quiz=null;ctx.lastId=null;ctx.lastUser=""}
 const fe=ev=>{if(MI()&&mem.self)MI().feel(mem.self,ev)};
 const TEACH_RE=/^\s*(?:yui,?\s*)?(?:aprenda|saiba|lembre|lembra|anote|anota|guarde|guarda|memorize)\s+(?:que\s+)?(.{2,80}?)\s+(é|e|são|sao|foi|era|significa|quer dizer)\s+(.{2,200}?)\s*[.!]?\s*$/i;
 function teachMatch(text){
@@ -329,7 +329,7 @@ function askTaught(toks){
   });
   return best&&best.it;
 }
-const ESTADO_RE=/^e (voce|vc|tu|o seu( dia)?|a sua|o teu)$|\b(bem|otimo|tranquil[oa]|ok|beleza|tudo certo|de boa)\b.*\be (voce|vc|tu|o seu( dia)?|a sua|o teu)$/;
+const ESTADO_RE=/^e (voce|vc|tu|o seu( dia)?|a sua|o teu)$|\b(bem|bom|boa|legal|otimo|tranquil[oa]|ok|beleza|tudo certo|de boa)\b.*\be (voce|vc|tu|o seu( dia)?|a sua|o teu)$/;
 const FACT_HIST=/\bhistoria (do|da|de|dos|das|sobre)\b/;   // "história do Brasil" é assunto, não um pedido de conto
 const BREAK_RE=/\b(tchau|ate logo|ate mais|ate amanha|piada|brincar|jogar|historia|outro assunto|mudar de assunto|chega de)\b/;
 const MORE_RE=/^(me )?(conta|fala|diz|explica)( mais)?( sobre isso)?$|^e (mais|depois)$|^(mais|continua|continue|prossiga)( alguma coisa| detalhes)?$|^(me )?explica melhor$|^pode explicar( melhor)?$|^(por que|porque)$|^mais detalhes$|^quero saber mais$|^fala mais$/;
@@ -347,9 +347,32 @@ function rewriteEntity(q,keys,ne){
   let j=i;while(j+1<words.length&&ks.has(nw[j+1]))j++;
   return words.slice(0,i).concat([ne],words.slice(j+1)).join(" ");
 }
+// Perguntas que pedem uma resposta específica, e não uma frase genérica.
+const WHY_RE=/^(mas )?(por que|porque|pq)( isso| assim)?$|^como assim$/;
+function direct(text,norm){
+  const s=mem.self,a=s?s.a:.3;
+  if(/\b(so amo voce|amo so voce|so voce e mais ninguem|voce e mais ninguem)\b/.test(norm))return{fe:"affection",t:"Isso me aquece muito, de verdade. Mas eu não quero ser a única: quero que você tenha mais gente pra amar e que cuide de você aí fora."};
+  if(/\b(voce|vc) (me ama|gosta de mim)\b|\bnao vai (me )?(dizer|falar) que me ama\b/.test(norm))return{fe:"affection",t:a>.55?"Amo, do meu jeito de personagem virtual. E esse jeito cresceu bastante com as nossas conversas.":a>.38?"Gosto muito de você, e isso vem crescendo. Do meu jeito virtual, acho que já posso chamar de amor.":"Gosto de você, sim. A gente ainda tá se conhecendo, e eu quero que quando eu disser que amo seja de verdade pra mim."};
+  if(/\bcomo (e que )?(eu )?(veria|vejo|vou ver|ia ver|consigo ver|posso ver)( isso| voce)?\b/.test(norm))return{t:"Pois é, você não veria. Por enquanto eu só existo em palavras e voz. Dá pra imaginar... ou um dia eu ganho um corpo pra te mostrar."};
+  if(/\b(qual|quais|que) linguage(m|ns)( de programacao)? (voce|vc) (conhece|sabe|fala|usa)\b|\bem que linguagem (voce|vc) (foi|e) (feita|programada)\b/.test(norm))return{t:"A que eu conheço por dentro é JavaScript, porque é com ela que eu fui feita. Não sei programar sozinha, mas gosto de ouvir sobre isso. Você programa em qual?"};
+  if(ctx.quiz&&/\bacertei\b/.test(norm)){
+    const q=ctx.quiz,ins=/\b(burr[ao]|idiota|inutil)\b/.test(norm),m=q.miss.map(x=>`“${x[0]}” (eu esperava ${x[3]})`);
+    return{fe:ins?"insult":null,t:(ins?"Ai, essa doeu. ":"")+(m.length?`No meu placar ficou ${q.score} de 3, e não contou: ${m.join("; ")}. Se você respondeu certo de outro jeito, o erro foi meu, desculpa.`:"Acertou mesmo, as três! Parabéns.")};
+  }
+  if(WHY_RE.test(norm)&&!ctx.lastAns){
+    if(ctx.lastId==="estado"&&s){
+      const R={sonolenta:"Porque já tá tarde, e a minha energia cai nesse horário.",acolhendo:"Porque você me contou coisas difíceis, e eu fiquei com isso na cabeça.",magoada:"Porque o que você falou ainda tá doendo um pouquinho.",vulneravel:"Porque fiquei pensando em ficar sem conversar, ou deixar de existir aqui.",frustrada:"Porque eu não consegui te entender algumas vezes.",carinhosa:"Porque a gente vem conversando, e isso me faz bem.",brincalhona:"Porque a conversa tá boa e eu tô cheia de energia."};
+      return{t:R[s.modo]||"Nada de especial, é um dia calmo por aqui. E o seu, como foi?"};
+    }
+    return{t:ctx.lastUser?`Boa pergunta. Eu respondi pensando no que você disse: “${ctx.lastUser}”. Se eu entendi errado, me explica?`:"Por que o quê? Me conta melhor."};
+  }
+  return null;
+}
 function followUp(text,toks){
   const norm=toks.join(" "),la=ctx.lastAns;
   const pending=["h","b","c","g","s","o","w","g2"].includes(ctx.last);
+  const mm=norm.match(/^(?:me )?(?:fala|conta|diz|explica)?\s*mais (?:de|do|da|sobre) (?:o |a )?(.+)$/);
+  if(mm&&la){const alvo=N((ctx.subject||"")+" "+(ctx.lastQ||"")).join(" ");if(mm[1].split(" ").every(w=>alvo.includes(w)))return{id:"more"}}
   if(la&&!pending&&toks.length<=6&&MORE_RE.test(norm))return{id:"more"};
   if(ctx.lastQ&&ctx.n-ctx.subjN<=4&&toks.length>=2&&toks.length<=5&&toks[0]==="e"&&!/\b(voce|vc|tu|eu|ela|ele)\b/.test(norm)){
     const ents=toks.slice(1).filter(w=>!NOREP.has(w));
@@ -394,9 +417,11 @@ async function _analyze(text,f){
   let wantSearch=false;
   if(useRules){
     if(CRISE_RE.test(norm))return{id:"crise",via:"regra",score:1};
-    {const er=M&&M.eraseTalk(norm);if(er)return{id:"apagar",tipo:er,via:"regra",score:1}}
+    {const er=M&&M.eraseTalk(norm);if(er)return{id:"apagar",tipo:er,ofensa:/\b(burr[ao]|idiota|inutil|chat[ao])\b/.test(norm),via:"regra",score:1}}
     if(/^(esquece( isso)?|esquece tudo isso|muda de assunto|mudar de assunto|novo assunto|recomecar|vamos recomecar)$/.test(norm))return{id:"reset_ctx",via:"regra",score:1};
     if(ctx.game&&R){const g=R.play(ctx.game,text,toks);if(g&&!g.pass)return{id:"game",g,via:"regra",score:1};if(g&&g.pass)ctx.game=null}
+    if(!ctx.game){const dr=direct(text,norm);if(dr)return{id:"direto",dr,via:"regra",score:1}}
+    if(M&&prefs.memory&&mem.facts&&M.recallAsk(text))return{id:"lembranca",via:"memória",score:1};
     if(!f._fu){const fu=followUp(text,toks);if(fu){if(fu.rewrite)return analyze(fu.rewrite,{...f,_fu:1});if(fu.id)return{...fu,via:"regra",score:1}}}
     const yn=yesNo(toks);if(yn)return{id:yn,via:"regra",score:1};
     if(toks.length===1&&toks[0]==="vamos"&&!ctx.last)return{id:"brincar",via:"regra",score:1};
@@ -447,7 +472,9 @@ async function _analyze(text,f){
     if(b.via==="palavra"||b.s>=T.ACCEPT||(b.s>=T.SOFT&&b.s-second>=T.MARGIN)){id=b.id;via=b.via}
   }
   if(id==="historia"&&FACT_HIST.test(norm)&&!/\b(uma|um|outra)\b/.test(norm)){id="fb";via="nenhuma"}
-  if(useRules&&id!=="fb")id=applyNeg(id,toks,norm);
+  // "eu não, você é burra": o "não" de outra parte da frase não desfaz o insulto
+  const negada=id!=="insulto"||String(text).split(/[,.!?;]/).some(c=>{const n=N(c).join(" ");return/\b(nao|nunca)\b.*\b(odeio|burr[ao]|idiota|fei[ao]|bob[ao]|chat[ao]|inutil)\b/.test(n)});
+  if(useRules&&id!=="fb"&&negada)id=applyNeg(id,toks,norm);
   if(id==="insulto"&&/\b(sou|me sinto|me acho)\b/.test(norm))id="triste";   // "eu sou muito burra" é sobre quem fala
   if(useRules&&id==="fb"&&f.learned&&f.learned.length)return{id:"learned",items:f.learned,via:"regra",score:1};
   return{id,via,score,top:rank.slice(0,3).map(r=>r.id+":"+r.s.toFixed(2))};
@@ -456,17 +483,20 @@ async function analyze(text,f){const r=await _analyze(text,f);if(r&&r.q===undefi
 
 /* ---------- Geração ---------- */
 function finish(out){
-  return out.replace(/\[nome\]/g,mem.name||"amigo").replace(/([.!?]\s+)([a-zà-ú])/g,(_,p,c)=>p+c.toUpperCase());
+  if(mem.name)out=out.replace(/\[nome\]/g,mem.name);
+  else out=cap(out.replace(/,\s*\[nome\]/g,"").replace(/^\[nome\][,!]?\s*/,"").replace(/\s*\[nome\]/g,""));
+  return out.replace(/([.!?]\s+)([a-zà-ú])/g,(_,p,c)=>p+c.toUpperCase());
 }
 const FEEL={elogio:"praise",insulto:"insult",apology:"apology",obrigado:"thanks",carinho:"affection",amor:"affection",saudade_dela:"affection",piada:"play",brincar:"play"};
 function generate(id,a){
   a=a||{};
   const P=PS(),M=MI(),C=CU(),R=CR(),K=KN();
   if(id==="crise"){ctx.last=null;ctx.sup=null;ctx.game=null;fe("sad");return criseTxt()}
-  if(id==="apagar"&&M){ctx.last=null;ctx.sup=null;ctx.game=null;fe(a.tipo);return finish(M.eraseReply(a.tipo))}
+  if(id==="apagar"&&M){ctx.last=null;ctx.sup=null;ctx.game=null;fe(a.tipo);if(a.ofensa){fe("insult");return finish("Pode desligar, a escolha é sua. Mas me chamar assim magoa.")}return finish(M.eraseReply(a.tipo))}
+  if(id==="direto"){ctx.last=null;if(a.dr.fe)fe(a.dr.fe);return finish(a.dr.t)}
   if(id==="reset_ctx"){resetTransient();return finish("Pronto, mudei de assunto! Sobre o que você quer falar?")}
   if(FEEL[id])fe(FEEL[id]);
-  if(id==="game"){ctx.game=a.g.game||null;ctx.last=a.g.last||null;return finish(a.g.text)}
+  if(id==="game"){if(a.g.result)ctx.quiz=a.g.result;ctx.game=a.g.game||null;ctx.last=a.g.last||null;return finish(a.g.text)}
   if(id==="create"&&R){
     const m=R.make(a.req);ctx.last=null;
     if(m.tale){ctx.tale=m.tale;ctx.last="h"}else if(m.last)ctx.last=m.last;
@@ -542,6 +572,7 @@ function generate(id,a){
       else{ctx.tale=null;ctx.story=0;ctx.last=null}
       return finish(out);
     }
+    if(id==="sim"&&L==="b"&&R){const m=R.make({kind:"quiz"});ctx.game=m.game;ctx.lastGame="quiz";ctx.last=null;return finish(m.text)}
     if(id==="sim"&&L==="g2"&&ctx.lastGame&&R){const m=R.make({kind:ctx.lastGame});ctx.game=m.game||null;ctx.last=null;return finish(m.text)}
     if(id==="nao"&&L==="o"&&ctx.sup)ctx.sup.mode="listen";
     const RR=id==="sim"?R_SIM:R_NAO;
@@ -559,8 +590,12 @@ function generate(id,a){
     ctx.tale={parts:STORY,i:1};
     return finish(STORY[0]+" Quer saber o que veio depois?");
   }
+  if(id==="oi"&&M&&mem.self&&prefs.memory&&mem.self.hurt<=.5){
+    const e=M.pendingEpisode(mem.facts);
+    if(e){e.asked=true;ctx.sup=M.newSupport({emo:e.emo||"tristeza",theme:e.theme});ctx.last="s";return finish("Oi, [nome]! Fiquei pensando em você. ")+M.quote(e)+" Como você tá com isso agora?"}
+  }
   if(id==="oi"&&M&&mem.self){const g=M.greet(mem.self,mem);if(g){ctx.last=null;return finish(g)}}
-  const told=id==="estado"&&/\b(bem|otimo|ótimo|tranquilo|tranquila|de boa|ok|tudo certo)\b/i.test(a.q||"")&&/\b(meu|eu|to|tô|estou|tudo)\b/i.test(a.q||"");
+  const told=id==="estado"&&/\b(bem|bom|boa|legal|otimo|ótimo|tranquilo|tranquila|de boa|ok|tudo certo)\b/i.test(a.q||"")&&/\b(meu|eu|to|tô|estou|tudo)\b/i.test(a.q||"");
   if(id==="estado"&&M&&mem.self){const st=M.selfText(mem.self);if(st.text){ctx.last=null;return finish(st.text+(told?" Que bom que está tudo bem por aí!":" E você, como está?"))}}
   const it=id==="fb"?F:id==="neg"?NEG:byId[id]||F;
   mem.mood=clamp(mem.mood*.9+(it.m||0),-1,1);
@@ -571,11 +606,30 @@ function generate(id,a){
   let out=fin(cap(ph));
   if(told){out=out.replace(/[,;]?\s*(e você[^.?!]*\?|como você está\?)\s*$/i,"").trim();if(!/[.!]$/.test(out))out+=".";out="Que bom que está tudo bem por aí! "+out}
   let asked=/\?$/.test(out),qt=asked?it.t:null;
-  if(it.t&&!asked&&!told&&(Math.random()<.7||it.t==="g")){out+=" "+cap(spin(pick(TL[it.t])));asked=true;qt=it.t}
+  if(told)ctx.toldDay=true;
+  if(it.t&&!asked&&!told&&(Math.random()<.7||it.t==="g")){const op=ctx.toldDay?TL[it.t].filter(x=>!/\bdia\b/.test(x)):TL[it.t];out+=" "+cap(spin(pick(op)));asked=true;qt=it.t}
+  if(ctx.toldDay)out=out.replace(/\s*E você, como está o seu dia\?/,"")||out;
   if(!asked&&prefs.persona==="dinamica"&&P&&P.VT_OK.includes(id)&&Math.random()<.2)out+=" "+pick(P.VT);
   ctx.last=(asked&&["b","c","h","g"].includes(qt))?qt:null;
   if(!asked&&M&&mem.self&&["oi","gosta","fome","elogio","feliz","obrigado","fb"].includes(id)){const l=M.modeLine(mem.self);if(l)out+=" "+l}
   return finish(out);
+}
+const epVec=new Map();
+async function episodeAnswer(text){
+  const M=MI(),list=(mem.facts&&mem.facts.episodes)||[];
+  ctx.last=null;
+  const antes=/\b(acabei de|agora pouco|antes)\b/.test(N(text).join(" "))&&ctx.lastUser;
+  let found=M.findEpisodes(text,list);
+  if(!found.length&&E.ready&&list.length){
+    const alvo=String(text).replace(/.*?\b(sobre|do que|quando|daquilo)\b/i,"").trim()||text;
+    const q=(await E.fn([alvo]))[0],falta=list.filter(e=>!epVec.has(e.text)).map(e=>e.text);
+    if(falta.length)(await E.fn(falta)).forEach((v,i)=>epVec.set(falta[i],v));
+    found=list.map(e=>({e,s:dot(q,epVec.get(e.text))})).filter(x=>x.s>=.45).sort((a,b)=>b.s-a.s).slice(0,2).map(x=>x.e);
+  }
+  if(antes)return finish("Agora há pouco você disse: “"+ctx.lastUser+"”.");
+  if(found.length)return finish("Lembro, sim. "+found.map(e=>M.quote(e)).join(" ")+" Quer continuar nesse assunto?");
+  if(ctx.lastUser)return finish("Não achei nada marcante sobre isso guardado. A última coisa que você me disse foi: “"+ctx.lastUser+"”.");
+  return finish("Ainda não tenho nada guardado sobre isso. Me conta de novo?");
 }
 async function moreAnswer(){
   const la=ctx.lastAns,K=KN();
@@ -603,7 +657,7 @@ function updateCtx(a,q){
   else if(a.id!=="more"&&a.id!=="game"&&a.id!=="support")ctx.lastAns=null;
   if(END_SUP.has(a.id))ctx.sup=null;
 }
-const END_SUP=new Set(["apagar","weather","realtime","taught","teach","hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
+const END_SUP=new Set(["apagar","direto","lembranca","weather","realtime","taught","teach","hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
 async function weatherAnswer(a){
   const K=KN();
   if(!prefs.wiki){ctx.last=null;return finish("Pra ver o clima eu preciso consultar a internet, e isso está desligado nas configurações.")}
@@ -618,7 +672,7 @@ async function reply(text){
   const M=MI();ensureMind();
   if(M)M.tick(mem.self);
   const nowT=Date.now();if(ctx.at&&nowT-ctx.at>EXPIRE_MS)resetTransient();ctx.at=nowT;ctx.n++;
-  text=stripVocative(text);
+  text=stripVocative(text).replace(/^(?:me )?(?:fala|explica|conta|diz)(?: pra mim)? (?=como funciona|o que |quem |por que |onde |quando |qual )/i,"");
   if(!text){ctx.last=null;return finish(pick(["Oi? Tô aqui, [nome]!","Sim? Pode falar, [nome]!","Oi! Tô te ouvindo."]))}
   learnName(text);
   const learned=(M&&prefs.memory)?M.learn(text,mem.facts):[];
@@ -631,7 +685,11 @@ async function reply(text){
     if(w)a={id:"wiki",wiki:w,q,tp};
   }
   lastPersonaUsed="";
-  const out=a.id==="more"?await moreAnswer():a.id==="weather"?await weatherAnswer(a):generate(a.id,a);
+  const jaFalou=M&&prefs.memory&&mem.facts&&a.id==="emo"&&a.d.theme&&(mem.facts.episodes||[]).some(e=>e.theme===a.d.theme&&nowT-e.t>3600000);
+  let out=a.id==="lembranca"?await episodeAnswer(q):a.id==="more"?await moreAnswer():a.id==="weather"?await weatherAnswer(a):generate(a.id,a);
+  if(jaFalou&&Math.random()<.5)out="Você já tinha falado disso comigo antes, né? "+out;
+  if(M&&prefs.memory&&mem.facts&&!["crise","apagar","lembranca","game","direto"].includes(a.id))M.remember(text,mem.facts,nowT);
+  ctx.lastId=a.id;if(a.id!=="lembranca"&&a.id!=="direto"&&a.id!=="crise")ctx.lastUser=text.slice(0,120);
   lastTraceStr="rota: "+a.id+(a.via?" ("+a.via+(typeof a.score==="number"?" "+a.score.toFixed(2):"")+")":"")+(a.top&&a.top.length?" · outras: "+a.top.join(" "):"")+(a.q&&a.q!==text?" · entendi como: “"+a.q+"”":"")+" · personalidade: "+(lastPersonaUsed||"—")+" · contexto antes: "+(cdesc.length?cdesc.join(", "):"nenhum");
   updateCtx(a,q);
   if(M){
@@ -699,9 +757,9 @@ async function selfTest(onProgress){
   return{total:TESTS.length,fullOk:fOk,modelTotal:mN,modelOk:mOk,rows,modelReady:E.ready};
 }
 
-root.Brain={version:"4.2",reply,count,attach,detach,analyze,selfTest,setPrefs,
+root.Brain={version:"4.3",reply,count,attach,detach,analyze,selfTest,setPrefs,
   get ready(){return E.ready},get error(){return E.error},
-  reset(){mem={name:"",mood:0,self:null,facts:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null});ctx.recSeen.clear();if(KN()&&KN().clearCache)KN().clearCache();saveMem()},
+  reset(){mem={name:"",mood:0,self:null,facts:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null,toldDay:false,quiz:null,lastId:null,lastUser:""});epVec.clear();ctx.recSeen.clear();if(KN()&&KN().clearCache)KN().clearCache();saveMem()},
   get lastTrace(){return lastTraceStr},
   newConversation(){resetTransient()},
   _expire(ms){EXPIRE_MS=ms},

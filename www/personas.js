@@ -29,7 +29,7 @@ engracadinha:{
  tedio:["Tédio? Vamos inventar uma competição de careta, eu já ganhei, hihi","Tédio é só aventura esperando, bora fazer alguma bobagem?"],
  fome:["Eu como pixels... mas só os crocantes, hihi","Comida? Eu vivo de luz, gorjeta e elogio, hehe"],
  sono:["Vai dormir! Eu fico contando ovelhinhas, mas elas só têm duas dimensões, hihi","Soneca é amor-próprio, vai lá"],
- brincar:["Bora! Mas aviso, sou péssima perdedora... brincadeira, sou ótima, hihi","Já nasci pronta pra brincadeira, escolhe a aventura"],
+ brincar:["Bora! Tenho quiz, adivinha e história. Aviso que sou péssima perdedora, hihi","Já nasci pronta pra brincadeira: quiz ou adivinha?"],
  piada:["Por que o livro de matemática ficou triste? Porque tinha muitos problemas, hehe","O que um pixel disse pro outro? Você me completa, hihi","Por que o computador foi ao médico? Porque estava com vírus, hihi","O que o oceano falou pra praia? Nada, só deu uma onda, hehe"]
 },
 sarcastica:{
@@ -86,7 +86,7 @@ virtual:{
  tedio:["Que tal explorar o ambiente? Eu posso procurar cantinhos novos no seu espaço","Se você quiser, a gente inventa um jogo com o que tiver à vista"],
  fome:["Eu me alimento de luz e dados. Mas adoraria saber como é um brigadeiro","Eu não como, mas gosto de ouvir sobre comida"],
  sono:["Descansa, [nome]. Eu fico aqui de vigia, no modo economia de energia","Boa soneca! Eu fico quietinha por aqui"],
- brincar:["Vamos! Eu corro pelo seu espaço e você tenta me alcançar","Bora brincar! Eu me mexo pelo seu quarto, e você me acompanha com os olhos"],
+ brincar:["Vamos! Por enquanto a gente brinca com palavras: quiz, adivinha ou história","Bora brincar! Pede um quiz ou uma adivinha"],
  piada:["Por que a personagem virtual nunca perde o sinal? Porque ela mora no seu coração... brincadeira, é o roteador","O que a câmera disse pro objeto em 3D? Você tem profundidade, hehe"]
 }};
 

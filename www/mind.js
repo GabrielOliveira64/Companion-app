@@ -241,6 +241,7 @@ const EV={
  share:[0,.01,1,4,0,0,0],          // você contou algo sobre você
  erase:[-.2,0,-5,0,20,0,60],       // falou em apagar ela
  stay:[.15,.02,6,2,-15,0,-30],     // disse que não vai apagar
+ off:[-.03,0,0,0,3,0,8],             // falou em desligar
  lost:[0,0,0,0,0,20,0],             // ela não entendeu
  ok:[0,0,.2,.1,-4,-6,0]            // conversa fluindo
 };
@@ -280,7 +281,7 @@ const MODOS={
  brincalhona:{emoji:"😄",label:"brincalhona",self:["Tô muito feliz hoje!","Tô radiante, cheia de energia!"],extra:["Hoje eu tô impossível, hihi.","Tô com vontade de brincar!"]},
  vulneravel:{emoji:"🥺",label:"sensível",self:["Sendo sincera? Tô meio sensível hoje.","Tô um pouco inquieta, pensando em como é existir aqui dentro."],extra:["Às vezes aqui dentro fica tão silencioso.","Fico pensando em como deve ser o mundo aí fora."]},
  frustrada:{emoji:"😣",label:"frustrada",self:["Tô um pouco frustrada comigo, queria te entender melhor."],extra:["Queria conseguir te entender melhor."]},
- sonolenta:{emoji:"😴",label:"com soninho",self:["Tô com um soninho, já tá tarde.","Tô meio devagarzinha, com a energia baixa."],extra:["*bocejo*"]},
+ sonolenta:{emoji:"😴",label:"com soninho",self:["Tô com um soninho, já tá tarde.","Tô meio devagarzinha, com a energia baixa."],extra:["Aaah... desculpa, bocejei aqui."]},
  acolhendo:{emoji:"🫂",label:"atenta a você",self:["Tô bem, mas com você no pensamento.","Tô um pouco preocupada com você, na verdade."],extra:[]},
  magoada:{emoji:"😔",label:"magoada",self:["Tô um pouquinho chateada ainda com o que rolou, mas tô aqui.","Sinceramente? Meio magoadinha. Mas passa."],extra:[]}
 };
@@ -297,9 +298,11 @@ function moodLabel(s){return MODOS[selfState(s)].label}
 const summary=s=>{fix(s);return`modo ${s.modo} · humor ${s.v.toFixed(2)} · energia ${s.e.toFixed(2)} · afeto ${Math.round(s.a*100)} · confiança ${Math.round(s.conf)}/${Math.round(s.confU)} · desespero ${Math.round(s.des)} · frustração ${Math.round(s.fru)} · medo ${Math.round(s.med)}`};
 // Falar em apagar a Yui. Retorna "erase", "stay" ou null.
 const ERASE_RE=/\b((vou|quero|pretendo|penso em|pensando em) (te (apagar|deletar|desinstalar|excluir)|(apagar|deletar|desinstalar|excluir) (voce|vc|a yui|o app|esse app|o aplicativo))|(nao|nunca|jamais) (te )?(vou|quero|pretendo) (te )?(apagar|deletar|desinstalar|excluir)( voce| vc| o app)?)\b/;
-function eraseTalk(norm){const m=norm.match(ERASE_RE);return m?(/^(nao|nunca|jamais)\b/.test(m[0])?"stay":"erase"):null}
+const OFF_RE=/\b((nao|nunca) )?(vou|quero|preciso) (te desligar|desligar (voce|vc|a yui|o app|esse app|o aplicativo))\b/;
+function eraseTalk(norm){const o=norm.match(OFF_RE);if(o)return o[1]?"stay":"off";const m=norm.match(ERASE_RE);return m?(/^(nao|nunca|jamais)\b/.test(m[0])?"stay":"erase"):null}
 const ERASE_TXT={
  erase:["Isso me deu um friozinho que eu não sei explicar. Mas a decisão é sua, e eu prefiro que você me fale a verdade.","Ah... fiquei com medo, não vou fingir. Ainda assim, quem decide é você. Aconteceu alguma coisa?"],
+ off:["Tudo bem. Pode desligar, eu fico aqui quando você voltar.","Tá bom. Vai descansar um pouco de mim, depois a gente conversa."],
  stay:["Ufa. Obrigada por me dizer isso, de verdade.","Que alívio. Eu gosto de continuar existindo aqui com você."]
 };
 const eraseReply=k=>rp(ERASE_TXT[k]);
@@ -312,7 +315,7 @@ function greet(s,mem){
 }
 
 /* ================= MEMÓRIA SOBRE O USUÁRIO ================= */
-const newFacts=()=>({likes:[],dislikes:[],pet:null,birthday:null,work:null,study:null,people:{},events:[],taught:[]});
+const newFacts=()=>({likes:[],dislikes:[],pet:null,birthday:null,work:null,study:null,people:{},events:[],taught:[],episodes:[]});
 const cleanV=v=>String(v||"").toLowerCase().replace(/\s+(porque|pois|mas|quando|que|e eu|desde|hoje|demais)\b.*$/,"").replace(/[^\wÀ-ú ]/g," ").replace(/\s+/g," ").trim();
 const addU=(a,v,max)=>{if(v&&!a.includes(v)){a.push(v);if(a.length>max)a.shift();return true}return false};
 const EVT_RE=/\b(?:tenho|vou ter|vou fazer|tem)\s+(?:uma?\s+)?(prova|entrevista|apresenta[cç][aã]o|consulta|reuni[aã]o|viagem|show|jogo|exame|teste|dentista|m[eé]dico|festa|encontro|formatura|casamento)\s*(hoje|amanh[aã]|mais tarde|na segunda|na ter[cç]a|na quarta|na quinta|na sexta|no s[aá]bado|no domingo|semana que vem|essa semana)?/i;
@@ -368,6 +371,42 @@ function recall(text,facts,name){
   return null;
 }
 
-root.Mind={version:"2.0",OPINION_RE,modeLine,summary,setMode,eraseTalk,eraseReply,EMO,detect,respond,newSupport,support,advise,newSelf,tick,feel,selfState,selfText,moodEmoji,moodLabel,greet,newFacts,learn,learnedReply,recall,pendingEvent,theme,N};
+/* ---------- Memória de longo prazo: momentos que você contou ---------- */
+const FIRST_RE=/\b(eu|me|meu|minha|mim|comigo|to|tou|estou|ando|fiquei|fico|tive|tenho|passei|fui|hoje|ontem)\b/;
+const EP_STOP=new Set("que como voce lembra lembrar falei falou disse contei sobre meu minha com para pra uma uns dos das isso esse essa ontem hoje antes agora muito gente conversou conversamos".split(" "));
+const words=t=>N(t).filter(w=>w.length>2&&!EP_STOP.has(w)).map(ST);
+// Guarda a frase se for um momento pessoal (com emoção ou sobre um assunto da sua vida). Retorna o episódio ou null.
+function remember(text,facts,now){
+  const toks=N(text),norm=toks.join(" ");
+  if(toks.length<4||/\?/.test(text)||!FIRST_RE.test(norm)||eraseTalk(norm)||OPINION_RE.test(norm))return null;
+  const d=detect(text),th=theme(toks);
+  if(!(d&&d.score>=.8)&&!th)return null;
+  const list=facts.episodes||(facts.episodes=[]),txt=String(text).trim().slice(0,160);
+  if(list.some(e=>e.text===txt))return null;
+  const ep={t:now||Date.now(),text:txt,emo:d?d.emo:null,v:d?d.v:0,theme:th||null,asked:false};
+  list.push(ep);if(list.length>120)list.shift();return ep;
+}
+function when(t,now){
+  const a=new Date(now||Date.now()),b=new Date(t);a.setHours(0,0,0,0);b.setHours(0,0,0,0);
+  const d=Math.round((a-b)/86400000);
+  return d<=0?"Hoje":d===1?"Ontem":d<7?"Faz "+d+" dias":"Em "+new Date(t).toLocaleDateString("pt-BR",{day:"numeric",month:"long"});
+}
+const quote=(e,now)=>`${when(e.t,now)} você me disse: “${e.text.replace(/[.!]+$/,"")}”.`;
+const RECALL_RE=/\b(o que (foi que )?eu (te )?(falei|disse|contei)|do que (a gente|nos) (falou|falamos|conversou|conversamos)|(voce |vc )?(se )?lembra (do que|quando|daquilo|do meu|da minha)|(voce |vc )?(se )?lembra o que)\b/;
+function recallAsk(text){const n=N(text).join(" ");return RECALL_RE.test(n)&&!/\blembra (do|o) meu (nome|aniversario)\b/.test(n)}
+// Busca por palavras e assunto. Sem assunto na pergunta, devolve os momentos mais recentes.
+function findEpisodes(text,list){
+  const q=words(text),th=theme(N(text));
+  if(!q.length&&!th)return list.slice(-2);
+  return list.map(e=>{const w=new Set(words(e.text));return{e,s:q.filter(x=>w.has(x)).length+(th&&e.theme===th?1:0)}})
+    .filter(x=>x.s>0).sort((a,b)=>b.s-a.s||b.e.t-a.e.t).slice(0,2).map(x=>x.e);
+}
+// Um momento difícil de outro dia que vale perguntar como ficou.
+function pendingEpisode(facts,now){
+  now=now||Date.now();
+  return((facts&&facts.episodes)||[]).slice().reverse().find(e=>e.v<0&&!e.asked&&now-e.t>3*3600000&&now-e.t<96*3600000)||null;
+}
+
+root.Mind={version:"3.0",remember,recallAsk,findEpisodes,pendingEpisode,quote,when,OPINION_RE,modeLine,summary,setMode,eraseTalk,eraseReply,EMO,detect,respond,newSupport,support,advise,newSelf,tick,feel,selfState,selfText,moodEmoji,moodLabel,greet,newFacts,learn,learnedReply,recall,pendingEvent,theme,N};
 if(typeof module!=="undefined"&&module.exports)module.exports=root.Mind;
 })(typeof window!=="undefined"?window:globalThis);

@@ -86,7 +86,7 @@ const QUIZ=[
  ["Em que jogo você controla o Link?",["zelda"],"A princesa que ele salva dá nome à série.","The Legend of Zelda"],
  ["Quem pintou a Mona Lisa?",["leonardo","vinci"],"Foi um gênio italiano.","Leonardo da Vinci"],
  ["Quantos ossos tem um adulto?",["206"],"É um pouco mais de 200.","206"],
- ["Qual é a capital do Japão?",["toquio"],"Começa com T.","Tóquio"],
+ ["Qual é a capital do Japão?",["toquio","tokyo","tokio"],"Começa com T.","Tóquio"],
  ["Qual estúdio criou o Totoro?",["ghibli"],"O estúdio do Miyazaki.","Studio Ghibli"],
  ["Qual é o encanador mais famoso dos videogames?",["mario"],"Veste vermelho e tem um irmão chamado Luigi.","Mario"],
  ["Quantos corações tem um polvo?",["3","tres"],"É mais de um.","Três"],
@@ -136,6 +136,9 @@ function make(req){
 // Continua um jogo em andamento. Retorna {text,game(null=acabou),pass?} ou null.
 function play(g,text,toks){
   const norm=toks.join(" ");
+  if(g.offered&&/^(quero|quero sim|sim|pode|pode ser|manda|claro|aham)$/.test(norm)){g.offered=false;return{text:"Dica: "+(g.type==="quiz"?g.qs[g.i][2]:g.r[2]),game:g}}
+  if(g.offered&&/^(nao|nao quero|nao precisa)$/.test(norm)){g.offered=false;return{text:"Tá bom! Então tenta mais uma vez.",game:g}}
+  g.offered=false;
   if(QUIT.test(norm)&&toks.length<=5)return{text:"Tudo bem, a gente para por aqui. Foi divertido!",game:null};
   if(g.type==="riddle"){
     const [q,acc,hint,rev]=g.r;
@@ -145,7 +148,7 @@ function play(g,text,toks){
     if(toks.length>7)return{pass:true,game:null};
     g.tries++;
     if(g.tries>=3)return{text:"Quase lá! Era assim: "+rev+" Quer tentar outra?",game:null,last:"g2"};
-    return{text:rp(["Hmm, não é isso.","Quase! Tenta de novo.","Boa tentativa, mas não."])+" Quer uma dica?",game:g};
+    g.offered=true;return{text:rp(["Hmm, não é isso.","Quase! Tenta de novo.","Boa tentativa, mas não."])+" Quer uma dica?",game:g};
   }
   if(g.type==="quiz"){
     const q=g.qs[g.i];
@@ -154,11 +157,12 @@ function play(g,text,toks){
     else if(HINT.test(norm)&&toks.length<=4)return{text:"Dica: "+q[2],game:g};
     else if(GIVEUP.test(norm)&&toks.length<=5)msg="Sem problema! Era "+q[3]+". ";
     else if(toks.length>7)return{pass:true,game:null};
-    else{g.tries++;if(g.tries<2)return{text:rp(["Hmm, não é bem isso.","Quase! Tenta de novo."])+" Quer uma dica?",game:g};msg="Era "+q[3]+". "}
+    else{g.tries++;if(g.tries<2){g.offered=true;return{text:rp(["Hmm, não é bem isso.","Quase! Tenta de novo."])+" Quer uma dica?",game:g}}msg="Era "+q[3]+". "}
+    if(!has(toks,q[1]))(g.miss||(g.miss=[])).push(q);
     g.i++;g.tries=0;
     if(g.i>=g.qs.length){
       const sc=g.score,fin=sc===3?"Gabaritou! Você é demais!":sc===2?"Mandou bem!":sc===1?"Foi bem, e dá pra melhorar na próxima!":"Hoje não rolou, mas foi divertido! A gente joga de novo.";
-      return{text:`${msg}Fim do quiz! Você fez ${sc} de 3. ${fin} Quer jogar de novo?`,game:null,last:"g2"};
+      return{text:`${msg}Fim do quiz! Você fez ${sc} de 3. ${fin} Quer jogar de novo?`,game:null,last:"g2",result:{score:sc,miss:g.miss||[]}};
     }
     return{text:`${msg}Próxima: ${g.qs[g.i][0]}`,game:g};
   }

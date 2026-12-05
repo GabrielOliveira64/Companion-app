@@ -57,9 +57,11 @@ footer button{width:46px;height:46px;border-radius:50%;border:0;background:#4a5b
   <button id="selfTest" class="btn">🧪 Testar compreensão</button>
   <pre id="rep"></pre>
   <div class="row" style="margin-top:16px"><span>Lembrar do que eu conto</span><button id="memOn" class="tg"></button></div>
-  <div class="note">Gostos, bichinho, compromissos... ficam guardados só no seu aparelho. Desligue para ela não guardar mais nada.</div>
+  <div class="note">Gostos, bichinho, compromissos, momentos e o histórico do chat... ficam guardados só no seu aparelho. Desligue para ela não guardar mais nada.</div>
   <button id="forget" class="btn">Esquecer tudo sobre mim</button>
   <button id="newconv" class="btn">Recomeçar assunto</button>
+  <button id="export" class="btn">📄 Exportar conversa (.txt)</button>
+  <button id="clearHist" class="btn">Apagar histórico do chat</button>
   <div class="row" style="margin-top:16px"><span>Modo diagnóstico</span><button id="dbgOn" class="tg"></button></div>
   <div class="note">Mostra, embaixo de cada resposta, por que ela respondeu assim (rota, contexto, personalidade). Ótimo para achar respostas fora do assunto.</div>
 </div>
@@ -182,12 +184,12 @@ $("selfTest").onclick=async()=>{
     out.textContent=t;
   }catch(e){out.textContent="Falha no teste: "+(e.message||e)}
 };
-$("forget").onclick=()=>{Brain.reset();add("Pronto, esqueci tudo o que você me contou.","s");paintMood()};
+$("forget").onclick=()=>{Brain.reset();clearHist();add("Pronto, esqueci tudo o que você me contou.","s");paintMood()};
 function paintDbg(){const b=$("dbgOn");b.textContent=S.debug?"Ligado":"Desligado";b.classList.toggle("on",S.debug)}
 $("dbgOn").onclick=()=>{S.debug=!S.debug;save();paintDbg()};
 $("newconv").onclick=()=>{Brain.newConversation&&Brain.newConversation();add("Pronto, recomecei o assunto.","s")};
 function paintMem(){const b=$("memOn");b.textContent=S.memory?"Ligada":"Desligada";b.classList.toggle("on",S.memory)}
-$("memOn").onclick=()=>{S.memory=!S.memory;save();paintMem();applyPrefs()};
+$("memOn").onclick=()=>{S.memory=!S.memory;save();paintMem();applyPrefs();saveHist()};
 function paintMood(){try{const m=Brain.mood();$("moodTag").textContent=m.emoji+" "+m.label}catch(e){}}
 
 /* ---------- Personalidade e Wikipédia ---------- */
@@ -210,14 +212,48 @@ function toggleCfg(){
   if(open)loadVoices();
 }
 function add(t,c){const d=document.createElement("div");d.className="m "+c;d.textContent=t;$("chat").appendChild(d);$("chat").scrollTop=1e9;return d}
+
+/* ---------- Histórico e exportação ---------- */
+const HK="companion_hist",HMAX=2000;
+let hist=[];
+try{const h=JSON.parse(localStorage.getItem(HK)||"[]");if(Array.isArray(h))hist=h}catch(e){}
+function saveHist(){
+  if(hist.length>HMAX)hist.splice(0,hist.length-HMAX);
+  try{if(S.memory)localStorage.setItem(HK,JSON.stringify(hist));else localStorage.removeItem(HK)}
+  catch(e){hist.splice(0,Math.ceil(hist.length/4));try{localStorage.setItem(HK,JSON.stringify(hist))}catch(_){}}
+}
+function showDbg(t){const d=add("↳ "+t,"s");d.style.fontSize="11px";d.style.maxWidth="95%";d.style.textAlign="left"}
+function showMsg(m){add(m.text,m.who);if(S.debug&&m.dbg)showDbg(m.dbg)}
+function log(who,text,dbg){const m={t:Date.now(),who,text};if(dbg)m.dbg=dbg;hist.push(m);saveHist();return m}
+function clearHist(){hist=[];try{localStorage.removeItem(HK)}catch(e){}$("chat").innerHTML=""}
+function histText(){
+  const f=t=>new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  return"Conversa com a Yui\nExportada em "+f(Date.now())+"\nMensagens: "+hist.length+"\n\n"+
+    hist.map(m=>"["+f(m.t)+"] "+(m.who==="u"?"VOCÊ":"YUI")+": "+m.text+(m.dbg?"\n    ↳ "+m.dbg:"")).join("\n\n")+"\n";
+}
+async function exportHist(){
+  if(!hist.length)return add("Ainda não há conversa para exportar.","s");
+  const d=new Date(),p=n=>String(n).padStart(2,"0");
+  const name=`conversa-yui-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
+  const P=window.Capacitor&&Capacitor.Plugins;
+  try{
+    if(P&&P.Filesystem&&P.Share){
+      const r=await P.Filesystem.writeFile({path:name,data:histText(),directory:"CACHE",encoding:"utf8"});
+      await P.Share.share({title:name,files:[r.uri],dialogTitle:"Salvar ou enviar a conversa"});
+    }else{
+      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([histText()],{type:"text/plain"}));a.download=name;a.click();
+    }
+  }catch(e){if(!/cancel/i.test(String(e&&e.message||e)))add("Exportar: "+(e.message||e),"s")}
+}
+$("export").onclick=exportHist;
+$("clearHist").onclick=()=>{if(confirm("Apagar todo o histórico do chat?")){clearHist();add("Histórico apagado.","s")}};
 async function turn(text){
   if(busy||!text)return;busy=true;
-  add(text,"u");
+  showMsg(log("u",text));
   const wait=add("…","s");
   let rp;
   try{rp=await Brain.reply(text)}catch(e){rp="Hmm, deu um nó na minha cabecinha. Tenta de novo?"}
-  wait.remove();add(rp,"b");paintMood();
-  if(S.debug&&Brain.lastTrace){const d=add("↳ "+Brain.lastTrace,"s");d.style.fontSize="11px";d.style.maxWidth="95%";d.style.textAlign="left"}
+  wait.remove();showMsg(log("b",rp,S.debug?Brain.lastTrace:""));paintMood();
   busy=false;
   await speak(rp);
 }
@@ -237,7 +273,8 @@ $("cnt").textContent=typeof c==="object"?"Conhecimentos offline: "+(c.kb||0)+" �
 initPersona();paintWiki();paintMem();paintDbg();applyPrefs();paintMood();
 paintVoiceBtn();setEmb(S.emb?"loading":"off");
 setTimeout(loadVoices,800);setTimeout(loadVoices,3000);
-add("Oi! Eu sou a Yui. Toque no 🎤 para falar comigo.","s");
+if(hist.length)hist.slice(-80).forEach(showMsg);else add("Oi! Eu sou a Yui. Toque no 🎤 para falar comigo.","s");
+saveHist();
 startModel();
 </script>
 </body>
