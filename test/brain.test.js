@@ -116,7 +116,20 @@ const diga = async (...frases) => { let r; for (const f of frases) r = await B.r
   novo(); assert.match(await diga("Me fala como funciona código binário?"), /dois símbolos/);
   novo(); assert.match(await diga("você sabe o que foi a guerra do Paraguai?"), /conflito armado/);
   assert.strictEqual(await globalThis.OffWiki.search(async (s, v) => db.prepare(s).all(...v), "guerra"), null);
+  // conversa real de 05/12 (11h)
+  [["Cão", "O cão é um mamífero doméstico, companheiro do ser humano há milhares de anos."], ["Vida extraterrestre", "Vida extraterrestre é a vida que possa existir fora do planeta Terra."], ["JavaScript", "JavaScript é uma linguagem de programação muito usada em páginas da internet."], ["São Paulo Futebol Clube", "O São Paulo Futebol Clube é um clube de futebol da cidade de São Paulo."], ["Andrzej Sapkowski", "Andrzej Sapkowski é um escritor polonês de fantasia, autor da saga do bruxo."]]
+    .forEach((a, i) => db.prepare("INSERT INTO wiki(rowid,title,body) VALUES (?,?,?)").run(i + 10, ...a));
+  for (const [f, re] of [["Não conhece cachorro?", /mamífero/], ["O que você pode me falar sobre aliens?", /fora do planeta/], ["Extraterrestre?", /fora do planeta/], ["Conhece javascript?", /linguagem/], ["Você conhece o time do são Paulo?", /clube de futebol/], ["Você sabe o que é código binário ?", /dois símbolos/]]) { novo(); assert.match(await diga(f), re, f) }
+  novo(); await diga("você conhece o jogo The witcher?"); assert.match(await diga("E quais outras obras esse escritor tem?"), /escritor polonês/);
+  novo(); assert.match(await diga("você conhece o xablau?"), /não tenho nada guardado/);
+  assert.ok((await globalThis.OffWiki.browse("jav")).length);
   globalThis.OffWiki._use(null);
+  for (const f of ["Ah que fofa", "Eu também gosto hehe", "Me faz alguma pergunta", "Não tenho nenhum, mas gostaria de ter um cachorro", "Não quero que me perdoe", "Você tá doidinha né"]) { novo(); await diga(f); assert.match(rota(), /direto/, f) }
+  novo(); assert.doesNotMatch(await diga("o meu vizinho pintou a parede de roxo"), /nunca ouvi|brincar/i);
+  const qz = C.make({ kind: "quiz" }).game, n = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+  assert.match(C.play(qz, "", n("Quase o que? Não falei nenhum nome. Fala a dica")).text, /^Dica/);
+  assert.match(C.play(qz, "", n("Essa última eu não sei. Quem foi?")).text, /Era /);
+  assert.ok(C.play(qz, "", n("Você sabe o que é código binário?")).pass);
 
   const r = await B.selfTest();
   console.log(`auto-teste: ${r.fullOk}/${r.total}`);
