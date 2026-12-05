@@ -5,8 +5,44 @@
 const N=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(Boolean);
 const STOP=new Set("o a os as um uma de do da dos das em no na nos nas e que".split(" "));
 const words=s=>N(s).filter(w=>!STOP.has(w));
+// Nomes do dia a dia -> título do artigo
+const ALIAS={cachorro:"Cão",cachorros:"Cão",cao:"Cão",caes:"Cão",gato:"Gato",gatos:"Gato",alien:"Vida extraterrestre",aliens:"Vida extraterrestre",alienigena:"Vida extraterrestre",alienigenas:"Vida extraterrestre",extraterrestre:"Vida extraterrestre",extraterrestres:"Vida extraterrestre",
+  js:"JavaScript",javascript:"JavaScript",programacao:"Programação de computadores",programar:"Programação de computadores",binario:"Código binário",java:"Java (linguagem de programação)",python:"Python",html:"HTML",
+  witcher:"The Witcher","the witcher":"The Witcher",flamengo:"Clube de Regatas do Flamengo",corinthians:"Sport Club Corinthians Paulista",palmeiras:"Sociedade Esportiva Palmeiras",vasco:"Club de Regatas Vasco da Gama",gremio:"Grêmio Foot-Ball Porto Alegrense",
+  "time sao paulo":"São Paulo Futebol Clube","sao paulo futebol clube":"São Paulo Futebol Clube",futebol:"Futebol",volei:"Voleibol",basquete:"Basquetebol",serie:"Série de televisão",anime:"Anime",dinossauro:"Dinossauros",dinossauros:"Dinossauros"};
+const BANNED=/\b(voce|vc|te|ti|eu|me|mim|meu|minha|seu|sua|isso|isto|esse|essa|desse|dessa|disso|ele|ela|dele|dela|que|como|quando|porque|nada|tudo|algo|comigo)\b/;
+const ASK=[
+  /^(?:(?:voce|vc) )?(?:nao )?(?:ja )?(?:conhece|conhecia|entende(?: de| sobre)?|manja de|sabe (?:o que (?:e|eh|sao|foi)|quem (?:e|foi|sao|eh)|sobre|algo sobre|alguma coisa sobre)|ouviu falar (?:de|em|do|da)) (.+)$/,
+  /^(?:o que )?(?:voce |vc )?(?:pode |sabe |consegue )(?:me )?(?:falar|dizer|contar)(?: algo| alguma coisa)? (?:sobre|de|do|da) (.+)$/,
+  /^(?:me )?(?:fala|conta|explica|fale|conte|explique)(?: pra mim)?(?: algo| um pouco| mais)? sobre (.+)$/,
+  /^(?:(?:voce|vc) )?(?:conhece |sabe )?(?:o )?animal (.+)$/
+];
+function cleanTopic(t){
+  t=t.replace(/ (ne|entao|tambem|ai|hein)$/,"").replace(/^(o |a |os |as |um |uma |do |da |de )+/,"");
+  const m=t.match(/^(jogo|animal|time|filme|serie|anime|escritor|escritora|banda|cantor|cantora|pais|linguagem|livro)(?: de| do| da)? (?:o |a )?(.+)$/);
+  let cat=null;if(m){cat=m[1];t=m[2]}
+  if(cat==="time"&&ALIAS["time "+t])t="time "+t;
+  return t.trim();
+}
+// "você conhece X?", "o que pode falar sobre X?", "Extraterrestre?" -> {topic, alvo} ou null
+function askTopic(text){
+  const raw=String(text);
+  let n=N(raw).join(" ").replace(/^(?:(?:yui|entao|mas|sim|ah|e|deixa pra la) )+/,"").replace(/ yui$/,"");
+  let t=null;
+  for(const r of ASK){const m=n.match(r);if(m){t=m[1];break}}
+  if(t===null&&/\?\s*$/.test(raw)){const w=n.split(" ");if(w.length<=2&&n.length>3&&!/\b(que|como|porque|pq|voce|vc|tudo|bem|serio|mesmo|quem|onde|qual|sim|nao|ne|oi|ola|certeza|verdade|agora|hoje|entendeu|e|eu)\b/.test(n))t=n}
+  if(t===null)return null;
+  t=cleanTopic(t);
+  if(!t||BANNED.test(t)||t.split(" ").length>5)return null;
+  return{topic:t,alvo:ALIAS[t]||t.replace(/^time /,"")};
+}
 // query(sql, valores) -> Promise<linhas>. Só aceita artigo cujo título realmente é o assunto (melhor não saber do que errar).
 async function search(query,topic){
+  const apelido=ALIAS[N(topic).join(" ")];
+  if(apelido){const r=await find(query,apelido);if(r)return r}
+  return find(query,String(topic).replace(/^time /,""));
+}
+async function find(query,topic){
   let q=words(topic);
   if(!q.length||q.length>6||q.join("").length<2)return null;
   const tries=[q];
@@ -21,6 +57,16 @@ async function search(query,topic){
   return null;
 }
 let query=null,info=null;
+// Para olhar a base dentro do app
+async function browse(term){
+  if(!query)return[];
+  const t=words(term);
+  if(!t.length)return await query("SELECT title, body FROM wiki ORDER BY rowid LIMIT 20",[]);
+  const m=t.map(w=>'"'+w+'"*').join(" ");
+  const a=await query("SELECT title, body FROM wiki WHERE wiki MATCH ? ORDER BY rowid LIMIT 20",["title : ("+m+")"]);
+  return a.length?a:await query("SELECT title, body FROM wiki WHERE wiki MATCH ? ORDER BY rank LIMIT 20",[m]);
+}
+async function titles(){return query?(await query("SELECT title FROM wiki ORDER BY title",[])).map(r=>r.title):[]}
 async function lookup(topic,opts){
   if(!query)return null;
   try{
@@ -51,6 +97,6 @@ async function init(){
   try{localStorage.setItem("wiki_built",meta.built)}catch(e){}
   return info;
 }
-root.OffWiki={version:"1.0",init,lookup,search,words,_use(q){query=q},get ready(){return!!query}};
+root.OffWiki={version:"1.1",init,lookup,search,words,askTopic,browse,titles,_use(q){query=q},get ready(){return!!query}};
 if(typeof module!=="undefined"&&module.exports)module.exports=root.OffWiki;
 })(typeof window!=="undefined"?window:globalThis);

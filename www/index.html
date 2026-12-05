@@ -49,6 +49,10 @@ footer button{width:46px;height:46px;border-radius:50%;border:0;background:#4a5b
   <div class="note">Com isso desligado, ela usa só a base do app. Quando ela não souber, procura um resumo na Wikipédia e vê o clima da cidade que você pedir. Só o assunto (ou a cidade) é enviado. O que ela pesquisa fica guardado no aparelho para responder offline depois.</div>
 
   <div id="owSt" class="note">Base offline: carregando…</div>
+  <input id="owQ" placeholder="Procurar na base (ex.: gato, Japão)" style="width:100%;box-sizing:border-box;margin:6px 0">
+  <button id="owGo" class="btn">🔎 Ver artigos</button>
+  <button id="owList" class="btn">Exportar lista de títulos (.txt)</button>
+  <div id="owRes" class="note"></div>
 
   <div class="row" style="margin-top:16px"><span>História: ela quer sair do mundo virtual</span><button id="arcOn" class="tg"></button></div>
   <div class="note">Aos poucos, conforme vocês convivem, ela fala sobre viver aí dentro. Faz parte da ficção. Dizer "para de falar disso" é respeitado, e ela não toca no assunto quando você está mal.</div>
@@ -250,16 +254,31 @@ async function exportHist(){
   if(!hist.length)return add("Ainda não há conversa para exportar.","s");
   const d=new Date(),p=n=>String(n).padStart(2,"0");
   const name=`conversa-yui-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
+  await shareText(name,histText());
+}
+async function shareText(name,data){
   const P=window.Capacitor&&Capacitor.Plugins;
   try{
     if(P&&P.Filesystem&&P.Share){
-      const r=await P.Filesystem.writeFile({path:name,data:histText(),directory:"CACHE",encoding:"utf8"});
-      await P.Share.share({title:name,files:[r.uri],dialogTitle:"Salvar ou enviar a conversa"});
+      const r=await P.Filesystem.writeFile({path:name,data,directory:"CACHE",encoding:"utf8"});
+      await P.Share.share({title:name,files:[r.uri],dialogTitle:"Salvar ou enviar"});
     }else{
-      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([histText()],{type:"text/plain"}));a.download=name;a.click();
+      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/plain"}));a.download=name;a.click();
     }
   }catch(e){if(!/cancel/i.test(String(e&&e.message||e)))add("Exportar: "+(e.message||e),"s")}
 }
+$("owGo").onclick=async()=>{
+  const out=$("owRes");out.textContent="Procurando…";
+  try{
+    if(!OffWiki.ready){out.textContent="A base offline não está carregada.";return}
+    const rows=await OffWiki.browse($("owQ").value);out.textContent=rows.length?"":"Nada encontrado.";
+    rows.forEach(r=>{const d=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");s.textContent=r.title;p.textContent=r.body;s.style.padding="6px 0";d.append(s,p);out.appendChild(d)});
+  }catch(e){out.textContent="Erro: "+(e.message||e)}
+};
+$("owList").onclick=async()=>{
+  if(!OffWiki.ready){$("owRes").textContent="A base offline não está carregada.";return}
+  try{const t=await OffWiki.titles();await shareText("wiki-titulos.txt",t.join("\n")+"\n")}catch(e){$("owRes").textContent="Erro: "+(e.message||e)}
+};
 $("export").onclick=exportHist;
 $("clearHist").onclick=()=>{if(confirm("Apagar todo o histórico do chat?")){clearHist();add("Histórico apagado.","s")}};
 async function turn(text){

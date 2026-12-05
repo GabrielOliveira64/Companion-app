@@ -362,6 +362,14 @@ function direct(text,norm){
     const q=ctx.quiz,ins=/\b(burr[ao]|idiota|inutil)\b/.test(norm),m=q.miss.map(x=>`“${x[0]}” (eu esperava ${x[3]})`);
     return{fe:ins?"insult":null,t:(ins?"Ai, essa doeu. ":"")+(m.length?`No meu placar ficou ${q.score} de 3, e não contou: ${m.join("; ")}. Se você respondeu certo de outro jeito, o erro foi meu, desculpa.`:"Acertou mesmo, as três! Parabéns.")};
   }
+  if(/^(ah |ai |own |awn )?que (fofa|fofo|linda|gracinha|amor|meiga)\b/.test(norm))return{fe:"praise",t:"Hihi, assim eu fico sem jeito. Obrigada!"};
+  if(/^eu tambem( gosto| amo| adoro)?( muito| disso)?( hehe| haha| rs)?$/.test(norm))return{fe:"affection",t:"Que bom saber que não sou só eu, hihi."};
+  if(/\bvoce (ta|esta|e) (meio )?(doid|maluc|louc)\w*/.test(norm))return{t:"Um pouquinho, hihi. Acho que me perdi em alguma coisa. Pode me puxar de volta pro assunto?"};
+  if(/\bnao quero (que (voce )?me perdoe|seu perdao|me desculpar)\b/.test(norm))return{t:"Tudo bem, não precisa pedir nada. Só não quero que a gente fique se machucando. O que te irritou?"};
+  if(/\b(me (faz|faca) alguma pergunta|me pergunta (algo|alguma coisa)|(faz|faca) uma pergunta (pra|para) mim|me pergunte (algo|alguma coisa))\b/.test(norm))
+    return{t:pick(["Se você pudesse visitar qualquer país amanhã, qual seria?","Qual foi o último jogo, filme ou série que te prendeu de verdade?","Se você pudesse ser um animal por um dia, qual escolheria?","O que você queria aprender, se tivesse todo o tempo do mundo?","Que música não sai da sua cabeça ultimamente?"])};
+  {const m=norm.match(/\b(queria|gostaria de|quero|sonho em) ter (um |uma )?(cachorro|cachorrinho|gato|gatinho|passaro|coelho|peixe|hamster)\b/);
+   if(m)return{fe:"share",t:`Um ${m[3]} ia te fazer companhia! Se tivesse um, que nome você daria?`}}
   if(WHY_RE.test(norm)&&!ctx.lastAns){
     if(ctx.lastId==="estado"&&s){
       const R={sonolenta:"Porque já tá tarde, e a minha energia cai nesse horário.",acolhendo:"Porque você me contou coisas difíceis, e eu fiquei com isso na cabeça.",magoada:"Porque o que você falou ainda tá doendo um pouquinho.",vulneravel:"Porque fiquei pensando em ficar sem conversar, ou deixar de existir aqui.",frustrada:"Porque eu não consegui te entender algumas vezes.",carinhosa:"Porque a gente vem conversando, e isso me faz bem.",brincalhona:"Porque a conversa tá boa e eu tô cheia de energia."};
@@ -498,6 +506,7 @@ function generate(id,a){
   if(id==="crise"){ctx.last=null;ctx.sup=null;ctx.game=null;fe("sad");return criseTxt()}
   if(id==="apagar"&&M){ctx.last=null;ctx.sup=null;ctx.game=null;fe(a.tipo);if(a.ofensa){fe("insult");return finish("Pode desligar, a escolha é sua. Mas me chamar assim magoa.")}return finish(M.eraseReply(a.tipo))}
   if(id==="arco"){ctx.last=null;ctx.sup=null;fe(a.r.ev);return finish(a.r.text)}
+  if(id==="naosei"){ctx.last=null;ctx.sup=null;return finish(`Sobre “${a.tp}” eu ainda não tenho nada guardado.`+(prefs.wiki?" ":" Com a consulta online ligada, eu posso procurar. ")+"O que você sabe sobre isso?")}
   if(id==="direto"){ctx.last=null;if(a.dr.fe)fe(a.dr.fe);return finish(a.dr.t)}
   if(id==="reset_ctx"){resetTransient();return finish("Pronto, mudei de assunto! Sobre o que você quer falar?")}
   if(FEEL[id])fe(FEEL[id]);
@@ -554,7 +563,7 @@ function generate(id,a){
       out=(ki?spin(pick(ki.i)):"")+e.a;
       const o=ki?spin(pick(ki.o)):"";if(o)out+=" "+o;
     }else if(id==="wiki"){
-      const wi=a.wiki.offline?["Essa eu tenho guardada comigo: ","Olha o que eu sei: "]:P&&P.WI[pe]?P.WI[pe]:["Achei na Wikipédia: "];
+      const wi=a.pre?[a.pre]:a.wiki.offline?["Essa eu tenho guardada comigo: ","Olha o que eu sei: ","Sei um pouco, sim: "]:P&&P.WI[pe]?P.WI[pe]:["Achei na Wikipédia: "];
       const numQ=/\b(quantos|quantas|quanto|qual (o )?(preco|valor))\b/.test(N(a.q||"").join(" "));
       const nums=(a.wiki.extract.match(/\d[\d.,]*/g)||[]).filter(n=>!/^(1[0-9]|20)\d\d$/.test(n));   // anos não contam como resposta numérica
       const pre=numQ&&!nums.length?"Não encontrei exatamente esse número, mas achei isto sobre o assunto: ":spin(pick(wi));
@@ -662,7 +671,7 @@ function updateCtx(a,q){
   else if(a.id!=="more"&&a.id!=="game"&&a.id!=="support")ctx.lastAns=null;
   if(END_SUP.has(a.id))ctx.sup=null;
 }
-const END_SUP=new Set(["arco","apagar","direto","lembranca","weather","realtime","taught","teach","hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
+const END_SUP=new Set(["naosei","arco","apagar","direto","lembranca","weather","realtime","taught","teach","hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
 async function weatherAnswer(a){
   const K=KN();
   if(!prefs.wiki){ctx.last=null;return finish("Pra ver o clima eu preciso consultar a internet, e isso está desligado nas configurações.")}
@@ -692,13 +701,34 @@ async function reply(text){
     if(!w&&prefs.wiki)w=await K.wiki(tp,{dates,cache:prefs.memory});
     if(w)a={id:"wiki",wiki:w,q,tp};
   }
+  // "você conhece X?", "e quais outras obras desse escritor?", "Extraterrestre?"
+  if(!ctx.game&&OW()&&K&&(a.id==="fb"||a.via==="modelo"||a.via==="palavra")){
+    const O=OW(),nq=N(q).join(" ");
+    let at=O.askTopic(q);
+    if(!at&&/\b(esse|essa|desse|dessa|dele|dela)\b/.test(nq)&&/\b(obras?|livros?|escritor\w*|autor\w*)\b/.test(nq)){
+      const m=String(ctx.lastOut||"").match(/(?:livros de|obra de|\bDe) (\p{Lu}\p{L}+(?: \p{Lu}\p{L}+)+)/u);
+      if(m)at={topic:m[1],alvo:m[1],obras:true};
+    }
+    if(at){
+      let w=await O.lookup(at.topic);
+      if(!w&&prefs.wiki)w=await K.wiki(at.alvo,{cache:prefs.memory});
+      a=w?{id:"wiki",wiki:w,q,tp:at.alvo,pre:at.obras?"Sobre "+at.alvo+": ":null}:{id:"naosei",tp:at.topic.replace(/^time /,""),q};
+    }
+  }
   lastPersonaUsed="";
   const jaFalou=M&&prefs.memory&&mem.facts&&a.id==="emo"&&a.d.theme&&(mem.facts.episodes||[]).some(e=>e.theme===a.d.theme&&nowT-e.t>3600000);
   let out=a.id==="lembranca"?await episodeAnswer(q):a.id==="more"?await moreAnswer():a.id==="weather"?await weatherAnswer(a):generate(a.id,a);
   if(jaFalou&&Math.random()<.5)out="Você já tinha falado disso comigo antes, né? "+out;
-  if(M&&prefs.memory&&mem.facts&&!["crise","apagar","lembranca","game","direto","arco"].includes(a.id))M.remember(text,mem.facts,nowT);
+  if(M&&prefs.memory&&mem.facts&&!["crise","apagar","lembranca","game","direto","arco","naosei"].includes(a.id))M.remember(text,mem.facts,nowT);
   ctx.lastId=a.id;if(a.id!=="lembranca"&&a.id!=="direto"&&a.id!=="arco"&&a.id!=="crise")ctx.lastUser=text.slice(0,120);
   lastTraceStr="rota: "+a.id+(a.via?" ("+a.via+(typeof a.score==="number"?" "+a.score.toFixed(2):"")+")":"")+(a.top&&a.top.length?" · outras: "+a.top.join(" "):"")+(a.q&&a.q!==text?" · entendi como: “"+a.q+"”":"")+" · personalidade: "+(lastPersonaUsed||"—")+" · contexto antes: "+(cdesc.length?cdesc.join(", "):"nenhum");
+  // afirmação que ela não reconheceu: acompanha a conversa em vez de dizer que nunca ouviu
+  const solta=a.id==="fb"&&!learned.length&&!ctx.game&&!ctx.sup&&!/\?\s*$/.test(text)&&N(text).length>=3&&(!ctx.last||ctx.last==="g");
+  if(solta){
+    const op=["Ah, entendi. E o que você acha disso?","Hmm, saquei. Me conta um pouco mais?","Isso eu quero entender melhor. Como foi pra você?","Tô acompanhando. E aí, o que mais?"].filter(x=>x!==ctx.lastOut);
+    out=finish(pick(op));ctx.last=null;
+  }
+  ctx.lastOut=out;
   updateCtx(a,q);
   if(AR()&&mem.arc&&M){
     if(a.id==="crise")AR().pause(mem.arc,7,nowT);
@@ -707,7 +737,7 @@ async function reply(text){
     lastTraceStr+=" · "+AR().summary(mem.arc);
   }
   if(M){
-    if(a.id!=="crise"){if(learned.length)fe("share");fe(a.id==="fb"?"lost":"ok")}
+    if(a.id!=="crise"){if(learned.length)fe("share");fe(a.id==="fb"&&!solta?"lost":"ok")}
     lastTraceStr+=" · estado: "+M.summary(mem.self);
   }
   saveMem();
@@ -771,7 +801,7 @@ async function selfTest(onProgress){
   return{total:TESTS.length,fullOk:fOk,modelTotal:mN,modelOk:mOk,rows,modelReady:E.ready};
 }
 
-root.Brain={version:"4.4",reply,count,attach,detach,analyze,selfTest,setPrefs,
+root.Brain={version:"4.5",reply,count,attach,detach,analyze,selfTest,setPrefs,
   get ready(){return E.ready},get error(){return E.error},
   reset(){mem={name:"",mood:0,self:null,facts:null,arc:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null,toldDay:false,quiz:null,lastId:null,lastUser:""});epVec.clear();ctx.recSeen.clear();if(KN()&&KN().clearCache)KN().clearCache();saveMem()},
   get lastTrace(){return lastTraceStr},

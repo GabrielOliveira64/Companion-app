@@ -101,7 +101,7 @@ const QUIZ=[
  ["Qual cantora virtual tem cabelo azul-turquesa em formato de maria-chiquinha?",["miku","hatsune"],"O primeiro nome começa com H.","Hatsune Miku"]
 ];
 const QUIT=/\b(para|parar|chega|sair|cansei|outro assunto|nao quero mais)\b/;
-const GIVEUP=/\b(desisto|nao sei|me conta|me fala|qual (e )?a resposta|revela|pula|passa|proxima)\b/;
+const GIVEUP=/\b(desisto|nao sei|quem foi|qual era|me conta|me fala|qual (e )?a resposta|revela|pula|passa|proxima)\b/;
 const HINT=/\b(dica|pista|ajuda)\b/;
 const has=(toks,acc)=>acc.some(a=>{const w=N(a);return w.length===1?toks.includes(w[0]):toks.join(" ").includes(w.join(" "))});
 
@@ -139,12 +139,15 @@ function play(g,text,toks){
   if(g.offered&&/^(quero|quero sim|sim|pode|pode ser|manda|claro|aham)$/.test(norm)){g.offered=false;return{text:"Dica: "+(g.type==="quiz"?g.qs[g.i][2]:g.r[2]),game:g}}
   if(g.offered&&/^(nao|nao quero|nao precisa)$/.test(norm)){g.offered=false;return{text:"Tá bom! Então tenta mais uma vez.",game:g}}
   g.offered=false;
+  // pergunta sobre outra coisa no meio do jogo: não conta como resposta, encerra o jogo e responde
+  const answers=g.type==="quiz"?g.qs[g.i][1]:g.r[1];
+  if(!has(toks,answers)&&!HINT.test(norm)&&!GIVEUP.test(norm)&&/^(voce|vc|o que voce)\b/.test(norm)&&toks.length>=3)return{pass:true,game:null};
   if(QUIT.test(norm)&&toks.length<=5)return{text:"Tudo bem, a gente para por aqui. Foi divertido!",game:null};
   if(g.type==="riddle"){
     const [q,acc,hint,rev]=g.r;
     if(has(toks,acc))return{text:rp(["Acertou! ","Isso mesmo! ","Boa! "])+rev+" Quer outra?",game:null,last:"g2"};
-    if(HINT.test(norm)&&toks.length<=4)return{text:"Dica: "+hint,game:g};
-    if(GIVEUP.test(norm)&&toks.length<=5)return{text:"Era "+rev+" Quer tentar outra?",game:null,last:"g2"};
+    if(HINT.test(norm)&&toks.length<=12)return{text:"Dica: "+hint,game:g};
+    if(GIVEUP.test(norm)&&toks.length<=9)return{text:"Era "+rev+" Quer tentar outra?",game:null,last:"g2"};
     if(toks.length>7)return{pass:true,game:null};
     g.tries++;
     if(g.tries>=3)return{text:"Quase lá! Era assim: "+rev+" Quer tentar outra?",game:null,last:"g2"};
@@ -154,8 +157,8 @@ function play(g,text,toks){
     const q=g.qs[g.i];
     let msg=null;
     if(has(toks,q[1])){g.score++;msg=rp(["Acertou! ","Isso aí! ","Perfeito! "])}
-    else if(HINT.test(norm)&&toks.length<=4)return{text:"Dica: "+q[2],game:g};
-    else if(GIVEUP.test(norm)&&toks.length<=5)msg="Sem problema! Era "+q[3]+". ";
+    else if(HINT.test(norm)&&toks.length<=12)return{text:"Dica: "+q[2],game:g};
+    else if(GIVEUP.test(norm)&&toks.length<=9)msg="Sem problema! Era "+q[3]+". ";
     else if(toks.length>7)return{pass:true,game:null};
     else{g.tries++;if(g.tries<2){g.offered=true;return{text:rp(["Hmm, não é bem isso.","Quase! Tenta de novo."])+" Quer uma dica?",game:g}}msg="Era "+q[3]+". "}
     if(!has(toks,q[1]))(g.miss||(g.miss=[])).push(q);

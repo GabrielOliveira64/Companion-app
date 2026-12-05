@@ -250,6 +250,7 @@ function feel(s,ev){
   s.v=clamp(s.v+d[0],-1,1);s.a=clamp(s.a+d[1]+.002,0,1);
   ["conf","confU","des","fru","med"].forEach((k,i)=>s[k]=clamp(s[k]+d[i+2],0,100));
   if(ev==="insult"){s.hurt=1;s.care=0}
+  if(ev==="ok"||ev==="praise"||ev==="thanks"||ev==="play")s.hurt=Math.max(0,s.hurt-.2);
   if(ev==="apology"||ev==="stay")s.hurt=0;
   if(ev==="sad")s.care=1;
   if(ev==="happy")s.care=0;
