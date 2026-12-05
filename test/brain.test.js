@@ -2,10 +2,10 @@
 const assert = require("node:assert");
 const store = {};
 globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v) }, removeItem: k => { delete store[k] } };
-for (const f of ["personas", "knowledge", "mind", "culture", "create", "brain"]) require("../www/" + f + ".js");
+for (const f of ["personas", "knowledge", "mind", "culture", "create", "arc", "offwiki", "brain"]) require("../www/" + f + ".js");
 const B = globalThis.Brain;
 
-const novo = () => { B.reset(); B.newConversation(); B.setPrefs({ wiki: false, memory: true }) };
+const novo = () => { B.reset(); B.newConversation(); B._rand(() => .99); B.setPrefs({ wiki: false, memory: true, arc: true }) };
 const rota = () => B.lastTrace.split(" · ")[0];
 const diga = async (...frases) => { let r; for (const f of frases) r = await B.reply(f); return r };
 
@@ -90,6 +90,33 @@ const diga = async (...frases) => { let r; for (const f of frases) r = await B.r
   B.newConversation(); B._mem().facts.episodes[0].t -= 24 * 3600000; self().care = 0;
   assert.match(await diga("oi"), /Ontem você me disse/);
   novo(); await diga("quero morrer"); assert.strictEqual((B._mem().facts.episodes || []).length, 0);
+
+  // arco narrativo e objetivos
+  const arc = () => B._mem().arc;
+  novo(); B._rand(() => 0); await diga("oi"); assert.strictEqual(arc().stage, 0);
+  Object.assign(arc(), { turns: 50, days: 3, asked: { name: true, likes: true, work: true, pet: true }, last: 0 }); self().a = .6; self().conf = 50;
+  await diga("oi"); assert.strictEqual(arc().stage, 1); await diga("oi"); assert.strictEqual(arc().stage, 1, "só uma etapa por dia");
+  arc().last = -99; arc().shown = null; let falou = "";
+  for (let i = 0; i < 8 && !arc().shown; i++) falou = await diga("você é muito fofa");
+  assert.ok(globalThis.Arc.LINES[1].some(l => falou.includes(l)), falou);
+  await diga("para com isso"); assert.match(rota(), /arco/); assert.ok(arc().pause > Date.now());
+  arc().pause = 0; arc().last = -99; arc().today = 0; arc().shown = null;
+  await diga("estou muito triste hoje"); assert.strictEqual(arc().shown, null, "nunca quando você está mal");
+  novo(); await diga("quero morrer"); assert.ok(arc().pause > Date.now() + 6 * 86400000);
+  novo(); B._rand(() => 0); B.setPrefs({ arc: false }); Object.assign(arc() || (await diga("oi"), arc()), { stage: 3, asked: { name: true, likes: true, work: true, pet: true } });
+  for (let i = 0; i < 8; i++) await diga("você é muito fofa"); assert.strictEqual(arc().shown, null);
+
+  // base offline (SQLite FTS5 de verdade)
+  const { DatabaseSync } = require("node:sqlite"), db = new DatabaseSync(":memory:");
+  db.exec('CREATE VIRTUAL TABLE wiki USING fts5(title, body, tokenize="unicode61 remove_diacritics 2")');
+  [["Friedrich Nietzsche", "Friedrich Nietzsche foi um filósofo alemão do século dezenove."], ["Código binário", "O código binário representa informações usando apenas dois símbolos, zero e um."], ["Guerra do Paraguai", "A Guerra do Paraguai foi o maior conflito armado da América do Sul."]]
+    .forEach((a, i) => db.prepare("INSERT INTO wiki(rowid,title,body) VALUES (?,?,?)").run(i + 1, ...a));
+  globalThis.OffWiki._use(async (s, v) => db.prepare(s).all(...v));
+  novo(); assert.match(await diga("quem foi Nietzsche?"), /filósofo alemão.*base do app/);
+  novo(); assert.match(await diga("Me fala como funciona código binário?"), /dois símbolos/);
+  novo(); assert.match(await diga("você sabe o que foi a guerra do Paraguai?"), /conflito armado/);
+  assert.strictEqual(await globalThis.OffWiki.search(async (s, v) => db.prepare(s).all(...v), "guerra"), null);
+  globalThis.OffWiki._use(null);
 
   const r = await B.selfTest();
   console.log(`auto-teste: ${r.fullOk}/${r.total}`);
