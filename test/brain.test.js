@@ -67,6 +67,30 @@ const diga = async (...frases) => { let r; for (const f of frases) r = await B.r
   for (let i = 0; i < 20; i++) { self().v = .4; self().e = .4; await diga("como você está?"); vozes.add(B.lastTrace.match(/personalidade: ([^ ]+)/)[1]) }
   assert.ok(!vozes.has("sarcastica") && !vozes.has("bobinha"), [...vozes].join());
 
+  // conversa real enviada em 05/12
+  novo(); await diga("Eu vou desligar você"); assert.match(rota(), /apagar/);
+  novo(); await diga("Eu vou te desligar, você é burra"); assert.strictEqual(self().modo, "magoada");
+  novo(); await diga("Eu só amo você e mais ninguém"); assert.match(rota(), /direto/);
+  novo(); await diga("Não vai dizer que me ama?"); assert.match(rota(), /direto/);
+  novo(); await diga("como você está?", "Por que ?"); assert.match(rota(), /direto/);
+  novo(); await diga("E como eu veria isso? Haha"); assert.match(rota(), /direto/);
+  novo(); await diga("Qual linguagem de programação você conhece?"); assert.match(rota(), /direto/);
+  novo(); await diga("Eu não, você é burra! Eu acertei tudo"); assert.match(rota(), /insulto/);
+  novo(); assert.doesNotMatch(await diga("oi"), /amigo/);
+  const C = globalThis.Create, g = { type: "quiz", qs: C.QUIZ.filter(q => /Japão|Mona|Freddie/.test(q[0])), i: 0, score: 0, tries: 0 };
+  const iJ = g.qs.findIndex(q => /Japão/.test(q[0])); g.i = iJ;
+  assert.strictEqual(C.play(g, "Tokyo", ["tokyo"]).game.score, 1);
+  const g2 = C.make({ kind: "quiz" }).game; C.play(g2, "zzz", ["zzz"]);
+  assert.match(C.play(g2, "Quero", ["quero"]).text, /^Dica/);
+
+  // memória de longo prazo
+  novo(); await diga("hoje meu chefe gritou comigo e fiquei muito triste");
+  assert.strictEqual(B._mem().facts.episodes.length, 1);
+  assert.match(await diga("você lembra do que eu falei sobre meu chefe?"), /chefe gritou/);
+  B.newConversation(); B._mem().facts.episodes[0].t -= 24 * 3600000; self().care = 0;
+  assert.match(await diga("oi"), /Ontem você me disse/);
+  novo(); await diga("quero morrer"); assert.strictEqual((B._mem().facts.episodes || []).length, 0);
+
   const r = await B.selfTest();
   console.log(`auto-teste: ${r.fullOk}/${r.total}`);
   r.rows.filter(x => !x.ok).forEach(x => console.log(`  - "${x.p}": esperado ${x.exp}, deu ${x.full}`));
