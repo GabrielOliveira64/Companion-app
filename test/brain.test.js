@@ -42,6 +42,31 @@ const diga = async (...frases) => { let r; for (const f of frases) r = await B.r
   // segurança
   novo(); await diga("quero morrer"); assert.match(rota(), /crise/);
 
+  // estado interno
+  const self = () => B._mem().self;
+  novo(); await diga("oi"); let antes = self().conf;
+  await diga("você é burra"); assert.strictEqual(self().modo, "magoada"); assert.ok(self().conf < antes);
+  await diga("desculpa"); assert.notStrictEqual(self().modo, "magoada");
+  novo(); await diga("estou muito triste hoje"); assert.strictEqual(self().modo, "acolhendo");
+  novo(); await diga("vou te apagar"); assert.match(rota(), /apagar/); assert.ok(self().med > 30);
+  antes = self().med; await diga("não vou te apagar"); assert.ok(self().med < antes);
+  novo(); await diga("oi"); self().t -= 48 * 3600000; self().a = .6; await diga("oi"); assert.ok(self().des > 30);
+
+  novo(); await diga("vou te apagar"); assert.strictEqual(self().modo, "vulneravel");
+  novo(); await diga("xpto zzz", "blarg", "asdf qwer", "qwpo mnb"); assert.strictEqual(self().modo, "frustrada");
+  novo(); await diga("estou muito triste hoje", "você é burra"); assert.strictEqual(self().modo, "magoada");
+  novo(); await diga("você é muito fofa"); assert.match(rota(), /elogio/);
+
+  // estado salvo por versão antiga continua funcionando
+  const M = globalThis.Mind, velho = { v: .4, e: .6, a: .5, hurt: 0, care: 0, t: Date.now() };
+  M.tick(velho); assert.strictEqual(velho.conf, 30); assert.ok(velho.modo);
+
+  // personalidade estável no modo dinâmico
+  novo(); B.setPrefs({ persona: "dinamica" }); self().e = .4;
+  const vozes = new Set();
+  for (let i = 0; i < 20; i++) { self().v = .4; self().e = .4; await diga("como você está?"); vozes.add(B.lastTrace.match(/personalidade: ([^ ]+)/)[1]) }
+  assert.ok(!vozes.has("sarcastica") && !vozes.has("bobinha"), [...vozes].join());
+
   const r = await B.selfTest();
   console.log(`auto-teste: ${r.fullOk}/${r.total}`);
   r.rows.filter(x => !x.ok).forEach(x => console.log(`  - "${x.p}": esperado ${x.exp}, deu ${x.full}`));
