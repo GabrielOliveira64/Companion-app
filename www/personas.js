@@ -4,7 +4,7 @@
 (function(root){
 "use strict";
 const PERSONAS={
-  dinamica:{name:"Dinâmica (mistura tudo)",desc:"Muda de jeito conforme o assunto: carinhosa quando você está mal, engraçada para brincar, sarcástica se provocada, e sempre ciente de que vive num mundo virtual."},
+  dinamica:{name:"Dinâmica (mistura tudo)",desc:"Uma Yui só, carinhosa na base. O tom muda conforme o estado dela: fica brincalhona quando está animada, mais reflexiva quando está sensível, e acolhedora quando você está mal."},
   carinhosa:{name:"Carinhosa",desc:"Doce, acolhedora e atenciosa."},
   engracadinha:{name:"Engraçadinha",desc:"Brincalhona, faz piada de tudo."},
   sarcastica:{name:"Sarcástica",desc:"Ironia leve e sem maldade. Quando você está triste, ela fica carinhosa."},
@@ -113,15 +113,10 @@ const WI={
  bobinha:["Fui perguntar pra Wikipédia, e eu acho que ela disse: ","Ela falou assim, se eu entendi direito: "],
  virtual:["Consultei a Wikipédia pela conexão: ","Busquei na Wikipédia, e o resumo diz: "]
 };
-// Modo dinâmico: qual personalidade responde cada assunto (os demais sorteiam).
-const DYN={triste:"carinhosa",carinho:"carinhosa",sono:"carinhosa",meunome:"carinhosa",lembra:"carinhosa",neg:"carinhosa",
- feliz:"engracadinha",piada:"engracadinha",tedio:"engracadinha",brincar:"engracadinha",historia:"engracadinha",
- insulto:"sarcastica",fb:"bobinha",mundo:"virtual",nome:"virtual"};
-const POOL=["virtual","virtual","carinhosa","engracadinha","sarcastica","bobinha"];
 // No modo dinâmico, de vez em quando ela lembra que vive num mundo virtual.
 const VT=["Do meu cantinho virtual eu vejo assim.","É bom ter você aqui no meu mundo virtual.","Aqui do outro lado da tela, eu sinto isso também."];
 const VT_OK=["oi","estado","gosta","fome","tedio","elogio","feliz","obrigado"];
 
-root.Personas={version:"1.0",PERSONAS,PX,HT,KI,WI,DYN,POOL,VT,VT_OK};
+root.Personas={version:"1.0",PERSONAS,PX,HT,KI,WI,VT,VT_OK};
 if(typeof module!=="undefined"&&module.exports)module.exports=root.Personas;
 })(typeof window!=="undefined"?window:globalThis);

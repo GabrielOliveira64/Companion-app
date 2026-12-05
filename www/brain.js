@@ -40,7 +40,7 @@ const D=[
  "{agora|finalmente} eu sei o seu nome, [nome]! {fiquei|estou} {muito feliz|toda animada}"]},
 {id:"lembra",k:["lembra meu nome","lembra do meu nome","lembra o meu nome","qual e o meu nome","qual meu nome","sabe meu nome","como eu me chamo"],
  ex:["você lembra do meu nome?","qual é o meu nome?","sabe como eu me chamo?","você sabe quem eu sou?"],c:["-"]},
-{id:"elogio",m:.3,t:"q",k:["fofo","lindo","bonito","amo voce","gosto de voce","voce e demais","incrivel","querido","voce e legal","bonitinho","bonitinha","gosto muito de voce","voce e o melhor","voce e a melhor"],
+{id:"elogio",m:.3,t:"q",k:["fofo","lindo","bonito","amo voce","gosto de voce","voce e demais","incrivel","querido","voce e legal","bonitinho","bonitinha","gosto muito de voce","voce e o melhor","voce e a melhor","fofa","voce e linda","voce e bonita","voce e querida"],
  ex:["você é muito fofo","que lindo você","gosto muito de você","eu amo você","você é demais","você é incrível","você é o melhor","você é meu amigo","que bonitinho","você é muito legal","adoro você","você é especial pra mim","você é um amor"],
  c:["{ai|ahh}, que {fofo|gentil} você! {fiquei|estou} {toda envergonhada|muito feliz|derretida}",
  "eu {também|também} {gosto|gosto muito|amo} de {você|estar com você}",
@@ -190,14 +190,18 @@ function setPrefs(o){
   if("wiki" in o)prefs.wiki=!!o.wiki;
   if("memory" in o){prefs.memory=!!o.memory;if(!prefs.memory)saveMem()}   // apaga já o que estava gravado
 }
+// No modo dinâmico ela tem uma voz base (carinhosa). Só o assunto de brincadeira/mundo e o modo atual mudam o tom.
+const TOM_ASSUNTO={piada:"engracadinha",brincar:"engracadinha",tedio:"engracadinha",historia:"engracadinha",mundo:"virtual",nome:"virtual"};
+const TOM_MODO={brincalhona:"engracadinha",vulneravel:"virtual"};
 function personaFor(id){
-  const P=PS();
-  if(!P)return "carinhosa";
+  if(!PS())return "carinhosa";
   let r;
   if(prefs.persona!=="dinamica")r=prefs.persona;
-  else if(mem.mood<-.25)r="carinhosa";          // se ela está "pra baixo", fica gentil
-  else if(P.DYN[id])r=P.DYN[id];
-  else r=P.POOL[Math.floor(Math.random()*P.POOL.length)];
+  else{
+    const m=mem.self&&mem.self.modo;
+    if(m==="acolhendo"||m==="magoada")r="carinhosa";
+    else r=TOM_ASSUNTO[id]||TOM_MODO[m]||"carinhosa";
+  }
   lastPersonaUsed=r;return r;
 }
 let rec=[];
@@ -390,6 +394,7 @@ async function _analyze(text,f){
   let wantSearch=false;
   if(useRules){
     if(CRISE_RE.test(norm))return{id:"crise",via:"regra",score:1};
+    {const er=M&&M.eraseTalk(norm);if(er)return{id:"apagar",tipo:er,via:"regra",score:1}}
     if(/^(esquece( isso)?|esquece tudo isso|muda de assunto|mudar de assunto|novo assunto|recomecar|vamos recomecar)$/.test(norm))return{id:"reset_ctx",via:"regra",score:1};
     if(ctx.game&&R){const g=R.play(ctx.game,text,toks);if(g&&!g.pass)return{id:"game",g,via:"regra",score:1};if(g&&g.pass)ctx.game=null}
     if(!f._fu){const fu=followUp(text,toks);if(fu){if(fu.rewrite)return analyze(fu.rewrite,{...f,_fu:1});if(fu.id)return{...fu,via:"regra",score:1}}}
@@ -457,7 +462,8 @@ const FEEL={elogio:"praise",insulto:"insult",apology:"apology",obrigado:"thanks"
 function generate(id,a){
   a=a||{};
   const P=PS(),M=MI(),C=CU(),R=CR(),K=KN();
-  if(id==="crise"){ctx.last=null;ctx.sup=null;ctx.game=null;return criseTxt()}
+  if(id==="crise"){ctx.last=null;ctx.sup=null;ctx.game=null;fe("sad");return criseTxt()}
+  if(id==="apagar"&&M){ctx.last=null;ctx.sup=null;ctx.game=null;fe(a.tipo);return finish(M.eraseReply(a.tipo))}
   if(id==="reset_ctx"){resetTransient();return finish("Pronto, mudei de assunto! Sobre o que você quer falar?")}
   if(FEEL[id])fe(FEEL[id]);
   if(id==="game"){ctx.game=a.g.game||null;ctx.last=a.g.last||null;return finish(a.g.text)}
@@ -568,6 +574,7 @@ function generate(id,a){
   if(it.t&&!asked&&!told&&(Math.random()<.7||it.t==="g")){out+=" "+cap(spin(pick(TL[it.t])));asked=true;qt=it.t}
   if(!asked&&prefs.persona==="dinamica"&&P&&P.VT_OK.includes(id)&&Math.random()<.2)out+=" "+pick(P.VT);
   ctx.last=(asked&&["b","c","h","g"].includes(qt))?qt:null;
+  if(!asked&&M&&mem.self&&["oi","gosta","fome","elogio","feliz","obrigado","fb"].includes(id)){const l=M.modeLine(mem.self);if(l)out+=" "+l}
   return finish(out);
 }
 async function moreAnswer(){
@@ -596,7 +603,7 @@ function updateCtx(a,q){
   else if(a.id!=="more"&&a.id!=="game"&&a.id!=="support")ctx.lastAns=null;
   if(END_SUP.has(a.id))ctx.sup=null;
 }
-const END_SUP=new Set(["weather","realtime","taught","teach","hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
+const END_SUP=new Set(["apagar","weather","realtime","taught","teach","hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
 async function weatherAnswer(a){
   const K=KN();
   if(!prefs.wiki){ctx.last=null;return finish("Pra ver o clima eu preciso consultar a internet, e isso está desligado nas configurações.")}
@@ -627,6 +634,10 @@ async function reply(text){
   const out=a.id==="more"?await moreAnswer():a.id==="weather"?await weatherAnswer(a):generate(a.id,a);
   lastTraceStr="rota: "+a.id+(a.via?" ("+a.via+(typeof a.score==="number"?" "+a.score.toFixed(2):"")+")":"")+(a.top&&a.top.length?" · outras: "+a.top.join(" "):"")+(a.q&&a.q!==text?" · entendi como: “"+a.q+"”":"")+" · personalidade: "+(lastPersonaUsed||"—")+" · contexto antes: "+(cdesc.length?cdesc.join(", "):"nenhum");
   updateCtx(a,q);
+  if(M){
+    if(a.id!=="crise"){if(learned.length)fe("share");fe(a.id==="fb"?"lost":"ok")}
+    lastTraceStr+=" · estado: "+M.summary(mem.self);
+  }
   saveMem();
   return out;
 }
@@ -688,7 +699,7 @@ async function selfTest(onProgress){
   return{total:TESTS.length,fullOk:fOk,modelTotal:mN,modelOk:mOk,rows,modelReady:E.ready};
 }
 
-root.Brain={version:"4.1",reply,count,attach,detach,analyze,selfTest,setPrefs,
+root.Brain={version:"4.2",reply,count,attach,detach,analyze,selfTest,setPrefs,
   get ready(){return E.ready},get error(){return E.error},
   reset(){mem={name:"",mood:0,self:null,facts:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null});ctx.recSeen.clear();if(KN()&&KN().clearCache)KN().clearCache();saveMem()},
   get lastTrace(){return lastTraceStr},
