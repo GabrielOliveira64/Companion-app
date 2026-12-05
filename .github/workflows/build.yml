@@ -32,12 +32,20 @@ jobs:
           path: |
             www/assets/databases
             www/assets/wiki.json
-          key: wiki-ptbr-v1
+          key: wiki-ptbr-v2
       - name: Gerar base offline da Wikipédia
         # Demora na 1ª vez. Se falhar, o APK é gerado sem a base.
         continue-on-error: true
         timeout-minutes: 60
         run: node scripts/wiki.mjs
+      - name: Publicar a base (para você olhar)
+        uses: actions/upload-artifact@v4
+        with:
+          name: base-wiki
+          path: |
+            wiki-titulos.txt
+            www/assets/databases/wikiSQLite.db
+          if-no-files-found: ignore
       - run: npx cap add android
       - name: Ajuste do SQLite
         run: printf "\nandroid {\n  packagingOptions {\n    exclude 'build-data.properties'\n  }\n}\n" >> android/app/build.gradle
