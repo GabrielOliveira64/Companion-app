@@ -177,17 +177,18 @@ const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i)
 const sc=s=>(s.match(/\{[^{}]+\}/g)||[]).reduce((p,g)=>p*g.split("|").length,1);
 const sum=a=>a.reduce((x,s)=>x+sc(s),0);
 
-const prefs={persona:"dinamica",wiki:true,memory:true};
+const prefs={persona:"dinamica",wiki:true,memory:true,arc:true};
 /* ---------- Memória (persistente) ---------- */
-let mem={name:"",mood:0,self:null,facts:null};
-try{const m=JSON.parse(store.get("companion_mem")||"null");if(m&&typeof m==="object")mem={name:String(m.name||""),mood:clamp(+m.mood||0,-1,1),self:m.self||null,facts:m.facts||null}}catch(e){}
-const saveMem=()=>store.set("companion_mem",JSON.stringify(prefs.memory?mem:{mood:mem.mood,self:mem.self}));
+let mem={name:"",mood:0,self:null,facts:null,arc:null};
+try{const m=JSON.parse(store.get("companion_mem")||"null");if(m&&typeof m==="object")mem={name:String(m.name||""),mood:clamp(+m.mood||0,-1,1),self:m.self||null,facts:m.facts||null,arc:m.arc||null}}catch(e){}
+const saveMem=()=>store.set("companion_mem",JSON.stringify(prefs.memory?mem:{mood:mem.mood,self:mem.self,arc:mem.arc&&{...mem.arc,promises:[]}}));
 const ctx={last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recSeen:new Set(),recType:null,recPending:false,recTags:null,lastGame:null,at:0,n:0,subjN:0};   // contexto da conversa (só na sessão)
 const KN=()=>root.Knowledge||null, PS=()=>root.Personas||null;
 function setPrefs(o){
   o=o||{};
   if(o.persona&&PS()&&PS().PERSONAS[o.persona])prefs.persona=o.persona;
   if("wiki" in o)prefs.wiki=!!o.wiki;
+  if("arc" in o)prefs.arc=!!o.arc;
   if("memory" in o){prefs.memory=!!o.memory;if(!prefs.memory)saveMem()}   // apaga já o que estava gravado
 }
 // No modo dinâmico ela tem uma voz base (carinhosa). Só o assunto de brincadeira/mundo e o modo atual mudam o tom.
@@ -298,14 +299,16 @@ function applyNeg(id,toks,norm){
   }
 }
 /* ---------- Mente, cultura e criatividade ---------- */
+const AR=()=>root.Arc||null, OW=()=>root.OffWiki||null;
 const MI=()=>root.Mind||null, CU=()=>root.Culture||null, CR=()=>root.Create||null;
 function ensureMind(){
   const M=MI();if(!M)return;
   if(!mem.self)mem.self=M.newSelf();
+  if(AR()&&!mem.arc)mem.arc=AR().newArc();
   const nf=M.newFacts();
   if(!mem.facts)mem.facts=nf;else for(const k in nf)if(!(k in mem.facts))mem.facts[k]=nf[k];
 }
-let EXPIRE_MS=4*60*1000,lastPersonaUsed="",lastTraceStr="";
+let rnd=Math.random,EXPIRE_MS=4*60*1000,lastPersonaUsed="",lastTraceStr="";
 function resetTransient(){ctx.last=null;ctx.sup=null;ctx.game=null;ctx.tale=null;ctx.lastAns=null;ctx.recPending=false;ctx.subject=null;ctx.lastQ="";ctx.lastKeys=null;ctx.toldDay=false;ctx.quiz=null;ctx.lastId=null;ctx.lastUser=""}
 const fe=ev=>{if(MI()&&mem.self)MI().feel(mem.self,ev)};
 const TEACH_RE=/^\s*(?:yui,?\s*)?(?:aprenda|saiba|lembre|lembra|anote|anota|guarde|guarda|memorize)\s+(?:que\s+)?(.{2,80}?)\s+(é|e|são|sao|foi|era|significa|quer dizer)\s+(.{2,200}?)\s*[.!]?\s*$/i;
@@ -417,6 +420,7 @@ async function _analyze(text,f){
   let wantSearch=false;
   if(useRules){
     if(CRISE_RE.test(norm))return{id:"crise",via:"regra",score:1};
+    if(AR()&&mem.arc&&prefs.arc&&!ctx.game&&!f._fu){const r=AR().react(mem.arc,text,Date.now(),prefs.memory);if(r)return{id:"arco",r,via:"regra",score:1}}
     {const er=M&&M.eraseTalk(norm);if(er)return{id:"apagar",tipo:er,ofensa:/\b(burr[ao]|idiota|inutil|chat[ao])\b/.test(norm),via:"regra",score:1}}
     if(/^(esquece( isso)?|esquece tudo isso|muda de assunto|mudar de assunto|novo assunto|recomecar|vamos recomecar)$/.test(norm))return{id:"reset_ctx",via:"regra",score:1};
     if(ctx.game&&R){const g=R.play(ctx.game,text,toks);if(g&&!g.pass)return{id:"game",g,via:"regra",score:1};if(g&&g.pass)ctx.game=null}
@@ -493,6 +497,7 @@ function generate(id,a){
   const P=PS(),M=MI(),C=CU(),R=CR(),K=KN();
   if(id==="crise"){ctx.last=null;ctx.sup=null;ctx.game=null;fe("sad");return criseTxt()}
   if(id==="apagar"&&M){ctx.last=null;ctx.sup=null;ctx.game=null;fe(a.tipo);if(a.ofensa){fe("insult");return finish("Pode desligar, a escolha é sua. Mas me chamar assim magoa.")}return finish(M.eraseReply(a.tipo))}
+  if(id==="arco"){ctx.last=null;ctx.sup=null;fe(a.r.ev);return finish(a.r.text)}
   if(id==="direto"){ctx.last=null;if(a.dr.fe)fe(a.dr.fe);return finish(a.dr.t)}
   if(id==="reset_ctx"){resetTransient();return finish("Pronto, mudei de assunto! Sobre o que você quer falar?")}
   if(FEEL[id])fe(FEEL[id]);
@@ -549,11 +554,11 @@ function generate(id,a){
       out=(ki?spin(pick(ki.i)):"")+e.a;
       const o=ki?spin(pick(ki.o)):"";if(o)out+=" "+o;
     }else if(id==="wiki"){
-      const wi=P&&P.WI[pe]?P.WI[pe]:["Achei na Wikipédia: "];
+      const wi=a.wiki.offline?["Essa eu tenho guardada comigo: ","Olha o que eu sei: "]:P&&P.WI[pe]?P.WI[pe]:["Achei na Wikipédia: "];
       const numQ=/\b(quantos|quantas|quanto|qual (o )?(preco|valor))\b/.test(N(a.q||"").join(" "));
       const nums=(a.wiki.extract.match(/\d[\d.,]*/g)||[]).filter(n=>!/^(1[0-9]|20)\d\d$/.test(n));   // anos não contam como resposta numérica
       const pre=numQ&&!nums.length?"Não encontrei exatamente esse número, mas achei isto sobre o assunto: ":spin(pick(wi));
-      out=pre+a.wiki.extract+" (Fonte: Wikipédia.)";
+      out=pre+a.wiki.extract+(a.wiki.offline?" (Fonte: Wikipédia, base do app.)":" (Fonte: Wikipédia.)");
     }else{
       const t=id==="conta"&&a.err?"zero":id;
       out=cap(spin(pick(P.HT[cm][t]))).replace(/\[v\]/g,a.v||"").replace(/\[d\]/g,a.amanha?"Amanhã":"Hoje");
@@ -657,7 +662,7 @@ function updateCtx(a,q){
   else if(a.id!=="more"&&a.id!=="game"&&a.id!=="support")ctx.lastAns=null;
   if(END_SUP.has(a.id))ctx.sup=null;
 }
-const END_SUP=new Set(["apagar","direto","lembranca","weather","realtime","taught","teach","hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
+const END_SUP=new Set(["arco","apagar","direto","lembranca","weather","realtime","taught","teach","hora","data","conta","kb","wiki","cult","create","game","more","tchau","piada","brincar","historia","recall","wyr_react"]);
 async function weatherAnswer(a){
   const K=KN();
   if(!prefs.wiki){ctx.last=null;return finish("Pra ver o clima eu preciso consultar a internet, e isso está desligado nas configurações.")}
@@ -671,27 +676,36 @@ async function reply(text){
   text=String(text||"").trim();
   const M=MI();ensureMind();
   if(M)M.tick(mem.self);
-  const nowT=Date.now();if(ctx.at&&nowT-ctx.at>EXPIRE_MS)resetTransient();ctx.at=nowT;ctx.n++;
-  text=stripVocative(text).replace(/^(?:me )?(?:fala|explica|conta|diz)(?: pra mim)? (?=como funciona|o que |quem |por que |onde |quando |qual )/i,"");
+  const nowT=Date.now();if(AR()&&mem.arc)AR().turn(mem.arc,mem.self,nowT);if(ctx.at&&nowT-ctx.at>EXPIRE_MS)resetTransient();ctx.at=nowT;ctx.n++;
+  text=stripVocative(text).replace(/^(?:voc[eê] |vc )?(?:sabe|conhece) (?=como funciona|o que |quem |onde |quando |qual )/i,"").replace(/^(?:me )?(?:fala|explica|conta|diz)(?: pra mim)? (?=como funciona|o que |quem |por que |onde |quando |qual )/i,"");
   if(!text){ctx.last=null;return finish(pick(["Oi? Tô aqui, [nome]!","Sim? Pode falar, [nome]!","Oi! Tô te ouvindo."]))}
   learnName(text);
   const learned=(M&&prefs.memory)?M.learn(text,mem.facts):[];
   const cdesc=[];if(ctx.sup)cdesc.push("apoio");if(ctx.game)cdesc.push("jogo "+ctx.game.type);if(ctx.last)cdesc.push("pergunta pendente '"+ctx.last+"'");if(ctx.recPending)cdesc.push("recomendação");
   let a=await analyze(text,{learned});
   const q=a.q||text,K=KN();
-  if(a.id==="fb"&&prefs.wiki&&K&&K.wantsWiki(q)){
-    const tp=K.topic(q);
-    const w=await K.wiki(tp,{dates:/nasc|morr|falec|idade/.test(N(q).join(" ")),cache:prefs.memory});
+  if(a.id==="fb"&&K&&K.wantsWiki(q)){
+    const tp=K.topic(q).replace(/^(o que|que) (foi|foram|era|eram) /i,"").replace(/^(o|a|os|as|um|uma) /i,""),nq=N(q).join(" "),dates=/nasc|morr|falec|idade/.test(nq),O=OW();
+    const atual=/\b(atual|atualmente|hoje|agora|este ano|ultim[ao])\b/.test(nq);   // coisas que mudam: prefere a internet
+    let w=null;
+    if(O&&!(atual&&prefs.wiki))w=await O.lookup(tp,{dates});
+    if(!w&&prefs.wiki)w=await K.wiki(tp,{dates,cache:prefs.memory});
     if(w)a={id:"wiki",wiki:w,q,tp};
   }
   lastPersonaUsed="";
   const jaFalou=M&&prefs.memory&&mem.facts&&a.id==="emo"&&a.d.theme&&(mem.facts.episodes||[]).some(e=>e.theme===a.d.theme&&nowT-e.t>3600000);
   let out=a.id==="lembranca"?await episodeAnswer(q):a.id==="more"?await moreAnswer():a.id==="weather"?await weatherAnswer(a):generate(a.id,a);
   if(jaFalou&&Math.random()<.5)out="Você já tinha falado disso comigo antes, né? "+out;
-  if(M&&prefs.memory&&mem.facts&&!["crise","apagar","lembranca","game","direto"].includes(a.id))M.remember(text,mem.facts,nowT);
-  ctx.lastId=a.id;if(a.id!=="lembranca"&&a.id!=="direto"&&a.id!=="crise")ctx.lastUser=text.slice(0,120);
+  if(M&&prefs.memory&&mem.facts&&!["crise","apagar","lembranca","game","direto","arco"].includes(a.id))M.remember(text,mem.facts,nowT);
+  ctx.lastId=a.id;if(a.id!=="lembranca"&&a.id!=="direto"&&a.id!=="arco"&&a.id!=="crise")ctx.lastUser=text.slice(0,120);
   lastTraceStr="rota: "+a.id+(a.via?" ("+a.via+(typeof a.score==="number"?" "+a.score.toFixed(2):"")+")":"")+(a.top&&a.top.length?" · outras: "+a.top.join(" "):"")+(a.q&&a.q!==text?" · entendi como: “"+a.q+"”":"")+" · personalidade: "+(lastPersonaUsed||"—")+" · contexto antes: "+(cdesc.length?cdesc.join(", "):"nenhum");
   updateCtx(a,q);
+  if(AR()&&mem.arc&&M){
+    if(a.id==="crise")AR().pause(mem.arc,7,nowT);
+    const extra=AR().after(mem.arc,{self:mem.self,intent:a.id,asked:/\?/.test(out),pending:!!ctx.last,support:!!ctx.sup,game:!!ctx.game,crisis:a.id==="crise",enabled:prefs.arc,memory:prefs.memory,name:mem.name,facts:mem.facts,now:nowT,rand:rnd});
+    if(extra)out+=" "+extra;
+    lastTraceStr+=" · "+AR().summary(mem.arc);
+  }
   if(M){
     if(a.id!=="crise"){if(learned.length)fe("share");fe(a.id==="fb"?"lost":"ok")}
     lastTraceStr+=" · estado: "+M.summary(mem.self);
@@ -757,12 +771,12 @@ async function selfTest(onProgress){
   return{total:TESTS.length,fullOk:fOk,modelTotal:mN,modelOk:mOk,rows,modelReady:E.ready};
 }
 
-root.Brain={version:"4.3",reply,count,attach,detach,analyze,selfTest,setPrefs,
+root.Brain={version:"4.4",reply,count,attach,detach,analyze,selfTest,setPrefs,
   get ready(){return E.ready},get error(){return E.error},
-  reset(){mem={name:"",mood:0,self:null,facts:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null,toldDay:false,quiz:null,lastId:null,lastUser:""});epVec.clear();ctx.recSeen.clear();if(KN()&&KN().clearCache)KN().clearCache();saveMem()},
+  reset(){mem={name:"",mood:0,self:null,facts:null,arc:null};ensureMind();Object.assign(ctx,{last:null,story:0,sup:null,game:null,tale:null,lastAns:null,lastQ:"",lastKeys:null,subject:null,recType:null,recPending:false,recTags:null,lastGame:null,toldDay:false,quiz:null,lastId:null,lastUser:""});epVec.clear();ctx.recSeen.clear();if(KN()&&KN().clearCache)KN().clearCache();saveMem()},
   get lastTrace(){return lastTraceStr},
   newConversation(){resetTransient()},
-  _expire(ms){EXPIRE_MS=ms},
+  _expire(ms){EXPIRE_MS=ms},_rand(f){rnd=f},
   mood(){ensureMind();const M=MI();return M&&mem.self?{emoji:M.moodEmoji(mem.self),label:M.moodLabel(mem.self)}:{emoji:"🙂",label:"tranquila"}},
   _ctx:ctx,_mem:()=>mem,_T:T};
 if(typeof module!=="undefined"&&module.exports)module.exports=root.Brain;
