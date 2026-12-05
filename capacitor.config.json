@@ -1,5 +1,13 @@
 {
   "appId": "com.example.companionchat",
   "appName": "Companion Chat",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "CapacitorSQLite": {
+      "androidIsEncryption": false,
+      "androidBiometric": {
+        "biometricAuth": false
+      }
+    }
+  }
 }
